@@ -1,28 +1,26 @@
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:atiempo/models/reminder_model.dart';
 import 'package:atiempo/models/user_model.dart';
 import 'package:atiempo/screens/profile/profile_settings_screen.dart';
+import 'package:atiempo/screens/reminders/add_reminder_screen.dart';
 import 'package:atiempo/services/auth_service.dart';
 import 'package:atiempo/services/firestore_service.dart';
+import 'package:atiempo/widgets/reminder_card.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  String _formatProviderName(String providerId) {
-    switch (providerId) {
-      case 'google.com':
-        return 'Google';
-      case 'password':
-        return 'Correo y Contraseña';
-      case 'yahoo.com':
-        return 'Yahoo';
-      case 'microsoft.com':
-        return 'Outlook / Microsoft';
-      default:
-        return providerId;
-    }
-  }
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final AuthService _authService = AuthService();
+  final FirestoreService _firestoreService = FirestoreService();
+
+  ReminderCategory? _selectedFilter; // null = Todos
 
   ImageProvider? _buildAvatarProvider(String? photoUrl) {
     if (photoUrl == null || photoUrl.isEmpty) return null;
@@ -33,12 +31,36 @@ class HomeScreen extends StatelessWidget {
     return NetworkImage(photoUrl);
   }
 
+  Future<void> _confirmDelete(ReminderModel reminder) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar recordatorio'),
+        content: Text('¿Seguro que deseas eliminar "${reminder.titulo}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await _firestoreService.deleteReminder(reminder.id);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final AuthService authService = AuthService();
-    final FirestoreService firestoreService = FirestoreService();
-    final User? currentUser = authService.currentUser;
-
+    final User? currentUser = _authService.currentUser;
     if (currentUser == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -58,150 +80,183 @@ class HomeScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Cerrar sesión',
             icon: const Icon(Icons.logout_rounded),
-            onPressed: () => authService.signOut(),
+            onPressed: () => _authService.signOut(),
           ),
         ],
       ),
-      body: StreamBuilder<UserModel?>(
-        stream: firestoreService.streamUserProfile(currentUser.uid),
-        builder: (context, snapshot) {
-          final userProfile = snapshot.data;
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AddReminderScreen()),
+        ),
+        backgroundColor: const Color(0xFF1D4ED8),
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add_rounded, size: 26),
+        label: const Text(
+          'Nuevo',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: Column(
+        children: [
+          // Encabezado con perfil del usuario
+          StreamBuilder<UserModel?>(
+            stream: _firestoreService.streamUserProfile(currentUser.uid),
+            builder: (context, snapshot) {
+              final userProfile = snapshot.data;
+              final displayNombre =
+                  (userProfile?.nombre != null &&
+                      userProfile!.nombre.trim().isNotEmpty)
+                  ? userProfile.nombre
+                  : (currentUser.displayName ?? 'Usuario');
+              final photoUrl = userProfile?.photoUrl ?? currentUser.photoURL;
 
-          if (snapshot.connectionState == ConnectionState.active &&
-              userProfile == null) {
-            firestoreService.syncUserProfile(currentUser);
-          }
-
-          final String displayNombre =
-              (userProfile?.nombre != null &&
-                  userProfile!.nombre.trim().isNotEmpty)
-              ? userProfile.nombre
-              : (currentUser.displayName?.trim().isNotEmpty == true
-                    ? currentUser.displayName!
-                    : (currentUser.email?.split('@').first ?? 'Usuario'));
-
-          final String displayEmail =
-              (userProfile?.email != null && userProfile!.email.isNotEmpty)
-              ? userProfile.email
-              : (currentUser.email ?? '');
-
-          final String? photoUrl =
-              userProfile?.photoUrl ?? currentUser.photoURL;
-
-          final List<String> proveedores =
-              (userProfile?.proveedoresVinculados.isNotEmpty ?? false)
-              ? userProfile!.proveedoresVinculados
-              : currentUser.providerData
-                    .map((p) => p.providerId)
-                    .where((id) => id != 'firebase')
-                    .toList();
-
-          return Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: const Color(0xFFDBEAFE),
-                      backgroundImage: _buildAvatarProvider(photoUrl),
-                      child: photoUrl == null
-                          ? const Icon(
-                              Icons.person_rounded,
-                              size: 30,
-                              color: Color(0xFF1D4ED8),
-                            )
-                          : null,
+                    GestureDetector(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ProfileSettingsScreen(),
+                        ),
+                      ),
+                      child: CircleAvatar(
+                        radius: 24,
+                        backgroundColor: const Color(0xFFDBEAFE),
+                        backgroundImage: _buildAvatarProvider(photoUrl),
+                        child: photoUrl == null
+                            ? const Icon(
+                                Icons.person_rounded,
+                                color: Color(0xFF1D4ED8),
+                              )
+                            : null,
+                      ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Hola, $displayNombre',
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                          Text(
-                            displayEmail,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        'Hola, $displayNombre',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                Card(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Métodos de acceso vinculados:',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: proveedores
-                              .map(
-                                (p) => Chip(
-                                  avatar: const Icon(
-                                    Icons.verified_user_rounded,
-                                    size: 18,
-                                    color: Color(0xFF1D4ED8),
-                                  ),
-                                  label: Text(_formatProviderName(p)),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ],
+              );
+            },
+          ),
+
+          // Barra de Filtros por Categoría
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Row(
+              children: [
+                FilterChip(
+                  label: const Text('Todos'),
+                  selected: _selectedFilter == null,
+                  onSelected: (_) => setState(() => _selectedFilter = null),
+                ),
+                const SizedBox(width: 8),
+                ...ReminderCategory.values.map(
+                  (cat) => Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(cat.label),
+                      selected: _selectedFilter == cat,
+                      onSelected: (_) => setState(() => _selectedFilter = cat),
                     ),
                   ),
                 ),
-                const Spacer(),
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ProfileSettingsScreen(),
-                    ),
-                  ),
-                  icon: const Icon(Icons.edit_rounded),
-                  label: const Text('Editar Perfil, Foto y Cuentas'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1D4ED8),
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Center(
-                  child: Text(
-                    'Nivel 2 activo: Portal de Ajustes y Perfil.\nEn el Nivel 3 construiremos la Agenda de Recordatorios.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF64748B)),
-                  ),
-                ),
-                const SizedBox(height: 12),
               ],
             ),
-          );
-        },
+          ),
+
+          // Lista de Recordatorios en tiempo real
+          Expanded(
+            child: StreamBuilder<List<ReminderModel>>(
+              stream: _firestoreService.streamUserReminders(currentUser.uid),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Si es la primera vez que cargas la lista, revisa la consola de VS Code para crear el índice de Firestore.\n\nDetalle: ${snapshot.error}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFF64748B)),
+                      ),
+                    ),
+                  );
+                }
+
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final allReminders = snapshot.data ?? [];
+                final filteredReminders = _selectedFilter == null
+                    ? allReminders
+                    : allReminders
+                          .where((r) => r.categoria == _selectedFilter)
+                          .toList();
+
+                if (filteredReminders.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.event_available_rounded,
+                            size: 64,
+                            color: Colors.blue.shade200,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'No tienes recordatorios aquí todavía',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF334155),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Toca el botón "+ Nuevo" abajo para agendar una cita médica, un pago o un evento.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 88),
+                  itemCount: filteredReminders.length,
+                  itemBuilder: (context, index) {
+                    final item = filteredReminders[index];
+                    return ReminderCard(
+                      reminder: item,
+                      onToggleCompleted: (val) => _firestoreService
+                          .toggleReminderCompleted(item.id, val),
+                      onDelete: () => _confirmDelete(item),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

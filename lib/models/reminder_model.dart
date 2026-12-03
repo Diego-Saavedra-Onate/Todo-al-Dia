@@ -1,34 +1,41 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-enum ReminderCategory { medica, pago, evento, otro }
+enum ReminderCategory {
+  citaMedica('cita_medica', 'Cita Médica'),
+  pago('pago', 'Pago / Cuenta'),
+  evento('evento', 'Evento / Trámite');
+
+  final String value;
+  final String label;
+  const ReminderCategory(this.value, this.label);
+
+  static ReminderCategory fromValue(String? val) {
+    return ReminderCategory.values.firstWhere(
+      (e) => e.value == val,
+      orElse: () => ReminderCategory.evento,
+    );
+  }
+}
 
 class ReminderModel {
   final String id;
   final String userId;
   final String titulo;
+  final String descripcion;
   final ReminderCategory categoria;
   final DateTime fechaHora;
-  final String? ubicacionOEntidad;
-  final String? subcategoria;
-  final String? notas;
+  final int minutosAnticipacion;
   final bool completado;
-  final int horasAvisoAnticipado;
-  final int notif24hId;
-  final int notifAnticipadaId;
 
   ReminderModel({
     required this.id,
     required this.userId,
     required this.titulo,
+    this.descripcion = '',
     required this.categoria,
     required this.fechaHora,
-    this.ubicacionOEntidad,
-    this.subcategoria,
-    this.notas,
+    this.minutosAnticipacion = 60,
     this.completado = false,
-    this.horasAvisoAnticipado = 4,
-    required this.notif24hId,
-    required this.notifAnticipadaId,
   });
 
   factory ReminderModel.fromFirestore(DocumentSnapshot doc) {
@@ -37,18 +44,11 @@ class ReminderModel {
       id: doc.id,
       userId: data['userId'] ?? '',
       titulo: data['titulo'] ?? '',
-      categoria: ReminderCategory.values.firstWhere(
-        (e) => e.name == (data['categoria'] ?? 'otro'),
-        orElse: () => ReminderCategory.otro,
-      ),
+      descripcion: data['descripcion'] ?? '',
+      categoria: ReminderCategory.fromValue(data['categoria']),
       fechaHora: (data['fechaHora'] as Timestamp).toDate(),
-      ubicacionOEntidad: data['ubicacionOEntidad'],
-      subcategoria: data['subcategoria'],
-      notas: data['notas'],
+      minutosAnticipacion: data['minutosAnticipacion'] ?? 60,
       completado: data['completado'] ?? false,
-      horasAvisoAnticipado: data['horasAvisoAnticipado'] ?? 4,
-      notif24hId: data['notif24hId'] ?? 0,
-      notifAnticipadaId: data['notifAnticipadaId'] ?? 0,
     );
   }
 
@@ -56,15 +56,11 @@ class ReminderModel {
     return {
       'userId': userId,
       'titulo': titulo,
-      'categoria': categoria.name,
+      'descripcion': descripcion,
+      'categoria': categoria.value,
       'fechaHora': Timestamp.fromDate(fechaHora),
-      'ubicacionOEntidad': ubicacionOEntidad,
-      'subcategoria': subcategoria,
-      'notas': notas,
+      'minutosAnticipacion': minutosAnticipacion,
       'completado': completado,
-      'horasAvisoAnticipado': horasAvisoAnticipado,
-      'notif24hId': notif24hId,
-      'notifAnticipadaId': notifAnticipadaId,
     };
   }
 }
