@@ -43,8 +43,55 @@ class NotificationService {
   }
 
   Future<void> scheduleReminderNotification(ReminderModel reminder) async {
-    if (reminder.completado || reminder.id.isEmpty) return;
+    if (reminder.id.isEmpty) return;
+    if (!reminder.esDiario && reminder.completado) return;
     await init();
+
+    const androidDetails = AndroidNotificationDetails(
+      'atiempo_recordatorios_channel',
+      'Recordatorios TodoAlDia',
+      channelDescription:
+          'Avisos de rutinas diarias, citas médicas, pagos y eventos',
+      importance: Importance.max,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    const details = NotificationDetails(android: androidDetails);
+
+    if (reminder.esDiario) {
+      final now = tz.TZDateTime.now(tz.local);
+      final targetTime = reminder.fechaHora.subtract(
+        Duration(minutes: reminder.minutosAnticipacion),
+      );
+      var scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day,
+        targetTime.hour,
+        targetTime.minute,
+      );
+      if (scheduled.isBefore(now)) {
+        scheduled = scheduled.add(const Duration(days: 1));
+      }
+
+      final bodyText = reminder.descripcion.isNotEmpty
+          ? 'Rutina diaria: ${reminder.descripcion}'
+          : 'Recordatorio diario programado';
+
+      await _plugin.zonedSchedule(
+        id: _notificationIdFromString(reminder.id),
+        title: '🔄 ${reminder.titulo}',
+        body: bodyText,
+        scheduledDate: scheduled,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+      return;
+    }
 
     final scheduledDate = reminder.fechaHora.subtract(
       Duration(minutes: reminder.minutosAnticipacion),
@@ -56,19 +103,6 @@ class NotificationService {
     }
 
     final tzScheduled = tz.TZDateTime.from(scheduledDate, tz.local);
-
-    const androidDetails = AndroidNotificationDetails(
-      'atiempo_recordatorios_channel',
-      'Recordatorios ATiempo',
-      channelDescription:
-          'Avisos de citas médicas, pagos y eventos importantes',
-      importance: Importance.max,
-      priority: Priority.high,
-      playSound: true,
-      enableVibration: true,
-    );
-
-    const details = NotificationDetails(android: androidDetails);
 
     final String bodyText = reminder.descripcion.isNotEmpty
         ? '${reminder.categoria.label}: ${reminder.descripcion}'

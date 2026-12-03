@@ -21,6 +21,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final AuthService _authService = AuthService();
   final FirestoreService _firestoreService = FirestoreService();
 
+  bool _showDailyTab = true; // true = Diarios, false = Puntuales
   ReminderCategory? _selectedFilter; // null = Todos
 
   ImageProvider? _buildAvatarProvider(String? photoUrl) {
@@ -36,7 +37,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Eliminar recordatorio'),
+        title: Text(
+          reminder.esDiario
+              ? 'Eliminar rutina diaria'
+              : 'Eliminar recordatorio',
+        ),
         content: Text('¿Seguro que deseas eliminar "${reminder.titulo}"?'),
         actions: [
           TextButton(
@@ -95,14 +100,16 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const AddReminderScreen()),
+          MaterialPageRoute(
+            builder: (_) => AddReminderScreen(initialIsDaily: _showDailyTab),
+          ),
         ),
         backgroundColor: AppColors.emeraldGreen,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded, size: 26),
-        label: const Text(
-          'Nuevo',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        label: Text(
+          _showDailyTab ? 'Nueva Rutina' : 'Nuevo Puntual',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
       body: Container(
@@ -126,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       userProfile?.photoUrl ?? currentUser.photoURL;
 
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                     child: Row(
                       children: [
                         GestureDetector(
@@ -165,41 +172,134 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
 
-              // Barra de Filtros por Categoría
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    FilterChip(
-                      label: const Text('Todos'),
-                      selected: _selectedFilter == null,
-                      selectedColor: AppColors.lightSky,
-                      checkmarkColor: AppColors.primaryBlue,
-                      backgroundColor: Colors.white.withValues(alpha: 0.9),
-                      onSelected: (_) => setState(() => _selectedFilter = null),
-                    ),
-                    const SizedBox(width: 8),
-                    ...ReminderCategory.values.map(
-                      (cat) => Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: FilterChip(
-                          label: Text(cat.label),
-                          selected: _selectedFilter == cat,
-                          selectedColor: AppColors.lightSky,
-                          checkmarkColor: AppColors.primaryBlue,
-                          backgroundColor: Colors.white.withValues(alpha: 0.9),
-                          onSelected: (_) =>
-                              setState(() => _selectedFilter = cat),
+              // Selector Principal: Diarios vs Puntuales
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _showDailyTab = true),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: _showDailyTab
+                                  ? Colors.white
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.repeat_rounded,
+                                  size: 20,
+                                  color: _showDailyTab
+                                      ? AppColors.primaryBlue
+                                      : Colors.white,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Diarios',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: _showDailyTab
+                                        ? AppColors.primaryBlue
+                                        : Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _showDailyTab = false),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: !_showDailyTab
+                                  ? Colors.white
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.event_note_rounded,
+                                  size: 20,
+                                  color: !_showDailyTab
+                                      ? AppColors.primaryBlue
+                                      : Colors.white,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Puntuales',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: !_showDailyTab
+                                        ? AppColors.primaryBlue
+                                        : Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+
+              // Barra de Filtros por Categoría (solo en Puntuales)
+              if (!_showDailyTab)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                  child: Row(
+                    children: [
+                      FilterChip(
+                        label: const Text('Todos'),
+                        selected: _selectedFilter == null,
+                        selectedColor: AppColors.lightSky,
+                        checkmarkColor: AppColors.primaryBlue,
+                        backgroundColor: Colors.white.withValues(alpha: 0.9),
+                        onSelected: (_) =>
+                            setState(() => _selectedFilter = null),
+                      ),
+                      const SizedBox(width: 8),
+                      ...ReminderCategory.values.map(
+                        (cat) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            label: Text(cat.label),
+                            selected: _selectedFilter == cat,
+                            selectedColor: AppColors.lightSky,
+                            checkmarkColor: AppColors.primaryBlue,
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.9,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _selectedFilter = cat),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                const SizedBox(height: 8),
 
               // Lista de Recordatorios en tiempo real
               Expanded(
@@ -228,13 +328,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     }
 
                     final allReminders = snapshot.data ?? [];
-                    final filteredReminders = _selectedFilter == null
-                        ? allReminders
-                        : allReminders
-                              .where((r) => r.categoria == _selectedFilter)
-                              .toList();
 
-                    if (filteredReminders.isEmpty) {
+                    final List<ReminderModel> visibleReminders;
+                    if (_showDailyTab) {
+                      visibleReminders =
+                          allReminders.where((r) => r.esDiario).toList()
+                            ..sort((a, b) {
+                              final minA =
+                                  a.fechaHora.hour * 60 + a.fechaHora.minute;
+                              final minB =
+                                  b.fechaHora.hour * 60 + b.fechaHora.minute;
+                              return minA.compareTo(minB);
+                            });
+                    } else {
+                      final puntual = allReminders.where((r) => !r.esDiario);
+                      visibleReminders = _selectedFilter == null
+                          ? puntual.toList()
+                          : puntual
+                                .where((r) => r.categoria == _selectedFilter)
+                                .toList();
+                    }
+
+                    if (visibleReminders.isEmpty) {
                       return Center(
                         child: Padding(
                           padding: const EdgeInsets.all(32),
@@ -247,26 +362,34 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.event_available_rounded,
+                                Icon(
+                                  _showDailyTab
+                                      ? Icons.repeat_rounded
+                                      : Icons.event_available_rounded,
                                   size: 64,
                                   color: AppColors.skyBlue,
                                 ),
                                 const SizedBox(height: 12),
-                                const Text(
-                                  'No tienes recordatorios aquí todavía',
+                                Text(
+                                  _showDailyTab
+                                      ? 'Sin rutinas diarias todavía'
+                                      : 'Sin recordatorios puntuales todavía',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.primaryBlue,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                const Text(
-                                  'Toca el botón "+ Nuevo" abajo para agendar una cita médica, un pago o un evento.',
+                                Text(
+                                  _showDailyTab
+                                      ? 'Toca "+ Nueva Rutina" para agregar avisos de todos los días como insulina, remedios o tomar agua.'
+                                      : 'Toca "+ Nuevo Puntual" para agendar una hora médica, un pago o un evento.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: Color(0xFF475569)),
+                                  style: const TextStyle(
+                                    color: Color(0xFF475569),
+                                  ),
                                 ),
                               ],
                             ),
@@ -277,13 +400,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     return ListView.builder(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 88),
-                      itemCount: filteredReminders.length,
+                      itemCount: visibleReminders.length,
                       itemBuilder: (context, index) {
-                        final item = filteredReminders[index];
+                        final item = visibleReminders[index];
                         return ReminderCard(
                           reminder: item,
-                          onToggleCompleted: (val) => _firestoreService
-                              .toggleReminderCompleted(item, val),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  AddReminderScreen(reminderToEdit: item),
+                            ),
+                          ),
                           onDelete: () => _confirmDelete(item),
                         );
                       },

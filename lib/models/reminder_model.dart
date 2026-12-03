@@ -26,6 +26,8 @@ class ReminderModel {
   final DateTime fechaHora;
   final int minutosAnticipacion;
   final bool completado;
+  final bool esDiario;
+  final String? ultimaFechaCompletado;
 
   ReminderModel({
     required this.id,
@@ -36,7 +38,22 @@ class ReminderModel {
     required this.fechaHora,
     this.minutosAnticipacion = 60,
     this.completado = false,
+    this.esDiario = false,
+    this.ultimaFechaCompletado,
   });
+
+  static String todayKey() {
+    final now = DateTime.now();
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$m-$d';
+  }
+
+  /// Para recordatorios diarios, verifica si ya se completó el día de hoy.
+  bool get isCompletedToday {
+    if (!esDiario) return completado;
+    return ultimaFechaCompletado == todayKey();
+  }
 
   factory ReminderModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
@@ -49,6 +66,8 @@ class ReminderModel {
       fechaHora: (data['fechaHora'] as Timestamp).toDate(),
       minutosAnticipacion: data['minutosAnticipacion'] ?? 60,
       completado: data['completado'] ?? false,
+      esDiario: data['esDiario'] ?? false,
+      ultimaFechaCompletado: data['ultimaFechaCompletado'],
     );
   }
 
@@ -61,6 +80,8 @@ class ReminderModel {
       'fechaHora': Timestamp.fromDate(fechaHora),
       'minutosAnticipacion': minutosAnticipacion,
       'completado': completado,
+      'esDiario': esDiario,
+      'ultimaFechaCompletado': ultimaFechaCompletado,
     };
   }
 }

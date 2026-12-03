@@ -60,6 +60,7 @@ class FirestoreService {
       fechaHora: reminder.fechaHora,
       minutosAnticipacion: reminder.minutosAnticipacion,
       completado: false,
+      esDiario: reminder.esDiario,
     );
     await _notificationService.scheduleReminderNotification(savedReminder);
     return docRef.id;
@@ -80,11 +81,18 @@ class FirestoreService {
         });
   }
 
-  // Marcar como completado o pendiente (cancela o reprograma la alerta)
+  // Marcar como completado o pendiente (soporta reinicio diario)
   Future<void> toggleReminderCompleted(
     ReminderModel reminder,
     bool isCompleted,
   ) async {
+    if (reminder.esDiario) {
+      await _db.collection('reminders').doc(reminder.id).update({
+        'ultimaFechaCompletado': isCompleted ? ReminderModel.todayKey() : null,
+      });
+      return;
+    }
+
     await _db.collection('reminders').doc(reminder.id).update({
       'completado': isCompleted,
     });
@@ -100,6 +108,7 @@ class FirestoreService {
         fechaHora: reminder.fechaHora,
         minutosAnticipacion: reminder.minutosAnticipacion,
         completado: false,
+        esDiario: false,
       );
       await _notificationService.scheduleReminderNotification(reactivated);
     }
@@ -109,5 +118,12 @@ class FirestoreService {
   Future<void> deleteReminder(String reminderId) async {
     await _notificationService.cancelReminderNotification(reminderId);
     await _db.collection('reminders').doc(reminderId).delete();
+  }
+
+  // Actualizar recordatorio existente y reprogramar su notificación local
+  Future<void> updateReminder(ReminderModel reminder) async {
+    await _notificationService.cancelReminderNotification(reminder.id);
+    await _db.collection('reminders').doc(reminder.id).update(reminder.toMap());
+    await _notificationService.scheduleReminderNotification(reminder);
   }
 }
