@@ -39,4 +39,8 @@ class FirestoreService {
       return UserModel.fromFirestore(doc);
     });
   }
+
+  Future<void> updateUserFields(String uid, Map<String, dynamic> fields) async {
+    await _db.collection('users').doc(uid).set(fields, SetOptions(merge: true));
+  }
 }

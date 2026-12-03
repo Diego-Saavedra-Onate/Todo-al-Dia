@@ -115,6 +115,64 @@ class AuthService {
     return userCred;
   }
 
+  // Actualizar nombre visible
+  Future<void> updateDisplayName(String newName) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await user.updateDisplayName(newName.trim());
+    await user.reload();
+    await _firestoreService.updateUserFields(user.uid, {
+      'nombre': newName.trim(),
+    });
+  }
+
+  // Actualizar URL o Base64 de foto de perfil
+  Future<void> updatePhotoUrl(String photoUrl) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    if (!photoUrl.startsWith('data:image')) {
+      await user.updatePhotoURL(photoUrl);
+      await user.reload();
+    }
+    await _firestoreService.updateUserFields(user.uid, {'photoUrl': photoUrl});
+  }
+
+  // Actualizar correo electrónico (envía verificación al nuevo correo)
+  Future<void> updateEmail(String newEmail) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await user.verifyBeforeUpdateEmail(newEmail.trim());
+  }
+
+  // Actualizar o establecer contraseña
+  Future<void> updatePassword(String newPassword) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await user.updatePassword(newPassword);
+  }
+
+  // Reautenticar con contraseña (necesario antes de cambios sensibles)
+  Future<void> reauthenticateWithPassword(String password) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) return;
+    final cred = EmailAuthProvider.credential(
+      email: user.email!,
+      password: password,
+    );
+    await user.reauthenticateWithCredential(cred);
+  }
+
+  // Desvincular un proveedor (ej. 'google.com', 'yahoo.com', 'microsoft.com')
+  Future<void> unlinkProvider(String providerId) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await user.unlink(providerId);
+    await user.reload();
+    if (_auth.currentUser != null) {
+      await _firestoreService.syncUserProfile(_auth.currentUser!);
+    }
+  }
+
   // Cerrar Sesión
   Future<void> signOut() async {
     try {
