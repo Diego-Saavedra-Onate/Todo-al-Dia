@@ -22,3 +22,7 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+plugins {
+    // ... los plugins que ya vienen por defecto (android.application, kotlin.android, etc.)
+    id("com.google.gms.google-services") version "4.4.4" apply false
+}
