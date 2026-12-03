@@ -22,7 +22,7 @@ class ATiempoApp extends StatelessWidget {
     final AuthService authService = AuthService();
 
     return MaterialApp(
-      title: 'ATiempo',
+      title: 'TodoAlDia',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       localizationsDelegates: const [

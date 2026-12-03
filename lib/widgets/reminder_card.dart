@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:atiempo/models/reminder_model.dart';
+import 'package:atiempo/core/theme/app_colors.dart';
 
 class ReminderCard extends StatelessWidget {
   final ReminderModel reminder;
@@ -16,11 +17,11 @@ class ReminderCard extends StatelessWidget {
   Color _categoryColor() {
     switch (reminder.categoria) {
       case ReminderCategory.citaMedica:
-        return const Color(0xFF0D9488); // Verde azulado médico
+        return AppColors.emeraldGreen; // Verde esmeralda
       case ReminderCategory.pago:
-        return const Color(0xFFD97706); // Ámbar pagos
+        return AppColors.skyBlue; // Celeste intenso
       case ReminderCategory.evento:
-        return const Color(0xFF2563EB); // Azul eventos
+        return AppColors.primaryBlue; // Azul profundo
     }
   }
 
@@ -52,16 +53,16 @@ class ReminderCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: reminder.completado ? 0 : 2,
-      color: reminder.completado ? const Color(0xFFF1F5F9) : Colors.white,
+      color: reminder.completado ? AppColors.softMintBg : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: isPast
-              ? Colors.red.shade300
+              ? AppColors.royalBlue
               : (reminder.completado
-                    ? const Color(0xFFCBD5E1)
-                    : color.withValues(alpha: 0.3)),
-          width: 1.2,
+                    ? AppColors.lightSky
+                    : color.withValues(alpha: 0.35)),
+          width: 1.3,
         ),
       ),
       child: Padding(
@@ -120,7 +121,7 @@ class ReminderCard extends StatelessWidget {
                       Icon(
                         Icons.schedule_rounded,
                         size: 15,
-                        color: isPast ? Colors.red.shade700 : color,
+                        color: isPast ? AppColors.royalBlue : color,
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -128,7 +129,7 @@ class ReminderCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: isPast ? Colors.red.shade700 : color,
+                          color: isPast ? AppColors.royalBlue : color,
                         ),
                       ),
                     ],
@@ -140,7 +141,7 @@ class ReminderCard extends StatelessWidget {
               tooltip: 'Eliminar',
               icon: const Icon(
                 Icons.delete_outline_rounded,
-                color: Colors.grey,
+                color: AppColors.royalBlue,
               ),
               onPressed: onDelete,
             ),
