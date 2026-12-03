@@ -247,8 +247,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     final item = filteredReminders[index];
                     return ReminderCard(
                       reminder: item,
-                      onToggleCompleted: (val) => _firestoreService
-                          .toggleReminderCompleted(item.id, val),
+                      onToggleCompleted: (val) =>
+                          _firestoreService.toggleReminderCompleted(item, val),
                       onDelete: () => _confirmDelete(item),
                     );
                   },

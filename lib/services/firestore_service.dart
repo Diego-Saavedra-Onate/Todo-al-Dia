@@ -1,3 +1,4 @@
+import 'package:atiempo/services/notification_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/user_model.dart';
@@ -45,9 +46,22 @@ class FirestoreService {
     await _db.collection('users').doc(uid).set(fields, SetOptions(merge: true));
   }
 
-  // Crear nuevo recordatorio y devolver su ID generado
+  final NotificationService _notificationService = NotificationService();
+
+  // Crear nuevo recordatorio y programar notificación local
   Future<String> createReminder(ReminderModel reminder) async {
     final docRef = await _db.collection('reminders').add(reminder.toMap());
+    final savedReminder = ReminderModel(
+      id: docRef.id,
+      userId: reminder.userId,
+      titulo: reminder.titulo,
+      descripcion: reminder.descripcion,
+      categoria: reminder.categoria,
+      fechaHora: reminder.fechaHora,
+      minutosAnticipacion: reminder.minutosAnticipacion,
+      completado: false,
+    );
+    await _notificationService.scheduleReminderNotification(savedReminder);
     return docRef.id;
   }
 
@@ -66,18 +80,34 @@ class FirestoreService {
         });
   }
 
-  // Marcar como completado o pendiente
+  // Marcar como completado o pendiente (cancela o reprograma la alerta)
   Future<void> toggleReminderCompleted(
-    String reminderId,
+    ReminderModel reminder,
     bool isCompleted,
   ) async {
-    await _db.collection('reminders').doc(reminderId).update({
+    await _db.collection('reminders').doc(reminder.id).update({
       'completado': isCompleted,
     });
+    if (isCompleted) {
+      await _notificationService.cancelReminderNotification(reminder.id);
+    } else {
+      final reactivated = ReminderModel(
+        id: reminder.id,
+        userId: reminder.userId,
+        titulo: reminder.titulo,
+        descripcion: reminder.descripcion,
+        categoria: reminder.categoria,
+        fechaHora: reminder.fechaHora,
+        minutosAnticipacion: reminder.minutosAnticipacion,
+        completado: false,
+      );
+      await _notificationService.scheduleReminderNotification(reactivated);
+    }
   }
 
-  // Eliminar recordatorio
+  // Eliminar recordatorio y cancelar su alerta
   Future<void> deleteReminder(String reminderId) async {
+    await _notificationService.cancelReminderNotification(reminderId);
     await _db.collection('reminders').doc(reminderId).delete();
   }
 }
