@@ -290,6 +290,75 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     }
   }
 
+  Future<void> _confirmAndDeleteAccount(bool hasPasswordProvider) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'Eliminar cuenta permanentemente',
+          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          'Esta acción eliminará tu cuenta, tus rutinas diarias y todos tus recordatorios guardados. No se puede deshacer.\n\n¿Deseas continuar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sí, eliminar todo'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await _authService.deleteAccount();
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        try {
+          bool reauthOk = false;
+          if (hasPasswordProvider) {
+            reauthOk = await _askReauthenticationDialog();
+          } else {
+            await _authService.reauthenticateWithGoogle();
+            reauthOk = true;
+          }
+          if (reauthOk) {
+            await _authService.deleteAccount();
+            if (mounted) {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            }
+          }
+        } catch (reauthErr) {
+          _showSnack(
+            'No se pudo verificar tu identidad para eliminar la cuenta.',
+            isError: true,
+          );
+        }
+      } else {
+        _showSnack(
+          'Error al eliminar la cuenta: ${e.message ?? e.code}',
+          isError: true,
+        );
+      }
+    } catch (e) {
+      _showSnack('Ocurrió un error al eliminar la cuenta: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -696,6 +765,69 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                     child: const Text('Cambiar Contraseña'),
                                   ),
                                 ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Sección 5: Eliminar cuenta
+                        Card(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            side: BorderSide(color: Colors.red.shade200),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.warning_amber_rounded,
+                                      color: Colors.red,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Eliminar cuenta',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.red,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Borra permanentemente tu cuenta y todos tus recordatorios asociados.',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Color(0xFF475569),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () => _confirmAndDeleteAccount(
+                                          hasPasswordProvider,
+                                        ),
+                                  icon: const Icon(
+                                    Icons.delete_forever_rounded,
+                                    color: Colors.red,
+                                  ),
+                                  label: const Text('Eliminar mi cuenta'),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(
+                                      double.infinity,
+                                      48,
+                                    ),
+                                    foregroundColor: Colors.red,
+                                    side: const BorderSide(color: Colors.red),
+                                  ),
+                                ),
                               ],
                             ),
                           ),

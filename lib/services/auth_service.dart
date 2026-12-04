@@ -5,7 +5,7 @@ import 'package:atiempo/services/firestore_service.dart';
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirestoreService _firestoreService = FirestoreService();
-  bool _googleInitialized = false;
+  static bool _googleInitialized = false;
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
   User? get currentUser => _auth.currentUser;
@@ -53,46 +53,58 @@ class AuthService {
     return cred;
   }
 
-  // 3. Inicio de Sesión o Vinculación con Pop-up Nativo de Google
+  // 3. Inicio de Sesión o Vinculación con Pop-up Nativo de Google (estilo perdi2_usm)
   Future<UserCredential?> signInOrLinkWithGoogle() async {
     await _ensureGoogleInit();
-    final GoogleSignInAccount googleUser = await GoogleSignIn.instance
-        .authenticate(scopeHint: const ['email', 'profile']);
 
-    final GoogleSignInAuthentication googleAuth = googleUser.authentication;
-    final OAuthCredential credential = GoogleAuthProvider.credential(
-      idToken: googleAuth.idToken,
-    );
+    try {
+      final GoogleSignInAccount googleUser = await GoogleSignIn.instance
+          .authenticate();
 
-    UserCredential userCred;
-    if (_auth.currentUser != null) {
-      userCred = await _auth.currentUser!.linkWithCredential(credential);
-    } else {
-      userCred = await _auth.signInWithCredential(credential);
-    }
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      final OAuthCredential credential = GoogleAuthProvider.credential(
+        idToken: googleAuth.idToken,
+      );
 
-    if (userCred.user != null) {
-      // Toma el nombre desde GoogleSignInAccount o desde providerData
-      final String? googleName =
-          googleUser.displayName ??
-          userCred.user!.providerData
-              .map((p) => p.displayName)
-              .firstWhere(
-                (n) => n != null && n.trim().isNotEmpty,
-                orElse: () => null,
-              );
-
-      if (googleName != null && googleName.trim().isNotEmpty) {
-        await userCred.user!.updateDisplayName(googleName.trim());
-        await userCred.user!.reload();
+      UserCredential userCred;
+      if (_auth.currentUser != null) {
+        userCred = await _auth.currentUser!.linkWithCredential(credential);
+      } else {
+        userCred = await _auth.signInWithCredential(credential);
       }
 
-      await _firestoreService.syncUserProfile(
-        _auth.currentUser ?? userCred.user!,
-        customName: googleName,
-      );
+      if (userCred.user != null) {
+        final String? googleName =
+            (googleUser.displayName != null &&
+                googleUser.displayName!.trim().isNotEmpty)
+            ? googleUser.displayName!.trim()
+            : (userCred.user!.displayName != null &&
+                  userCred.user!.displayName!.trim().isNotEmpty)
+            ? userCred.user!.displayName!.trim()
+            : userCred.user!.providerData
+                  .map((p) => p.displayName)
+                  .firstWhere(
+                    (n) => n != null && n.trim().isNotEmpty,
+                    orElse: () => null,
+                  );
+
+        if (googleName != null && googleName.trim().isNotEmpty) {
+          await userCred.user!.updateDisplayName(googleName.trim());
+          await userCred.user!.reload();
+        }
+
+        await _firestoreService.syncUserProfile(
+          _auth.currentUser ?? userCred.user!,
+          customName: googleName,
+        );
+      }
+      return userCred;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return null;
+      }
+      rethrow;
     }
-    return userCred;
   }
 
   // 4. Inicio de Sesión o Vinculación con Yahoo u Outlook
@@ -162,6 +174,20 @@ class AuthService {
     await user.reauthenticateWithCredential(cred);
   }
 
+  // Reautenticar con Google (necesario si se elimina cuenta tras sesión antigua)
+  Future<void> reauthenticateWithGoogle() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await _ensureGoogleInit();
+    final GoogleSignInAccount googleUser = await GoogleSignIn.instance
+        .authenticate();
+    final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+    final OAuthCredential credential = GoogleAuthProvider.credential(
+      idToken: googleAuth.idToken,
+    );
+    await user.reauthenticateWithCredential(credential);
+  }
+
   // Desvincular un proveedor (ej. 'google.com', 'yahoo.com', 'microsoft.com')
   Future<void> unlinkProvider(String providerId) async {
     final user = _auth.currentUser;
@@ -171,6 +197,21 @@ class AuthService {
     if (_auth.currentUser != null) {
       await _firestoreService.syncUserProfile(_auth.currentUser!);
     }
+  }
+
+  // Eliminar cuenta por completo (Firestore + Firebase Auth + sesión Google)
+  Future<void> deleteAccount() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final uid = user.uid;
+
+    await _firestoreService.deleteAllUserData(uid);
+    await user.delete();
+
+    try {
+      await _ensureGoogleInit();
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
   }
 
   // Cerrar Sesión

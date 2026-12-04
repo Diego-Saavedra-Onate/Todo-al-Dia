@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -14,6 +15,9 @@ class NotificationService {
 
   bool _initialized = false;
 
+  // Intervalos en minutos para insistir si no se ha marcado como completado
+  static const List<int> _insistentRepeatOffsets = [1, 5, 10, 15];
+
   Future<void> init() async {
     if (_initialized) return;
 
@@ -21,7 +25,7 @@ class NotificationService {
     tz.setLocalLocation(tz.getLocation('America/Santiago'));
 
     const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
+      '@mipmap/launcher_icon',
     );
 
     const initSettings = InitializationSettings(android: androidSettings);
@@ -38,16 +42,32 @@ class NotificationService {
     _initialized = true;
   }
 
-  int _notificationIdFromString(String reminderId) {
-    return reminderId.hashCode & 0x7FFFFFFF;
+  int _notificationIdFromString(String key) {
+    return key.hashCode & 0x7FFFFFFF;
   }
 
-  Future<void> scheduleReminderNotification(ReminderModel reminder) async {
-    if (reminder.id.isEmpty) return;
-    if (!reminder.esDiario && reminder.completado) return;
-    await init();
+  NotificationDetails _buildNotificationDetails(bool esInsistente) {
+    if (esInsistente) {
+      final insistentAndroidDetails = AndroidNotificationDetails(
+        'atiempo_alarmas_insistentes_channel',
+        'Alarmas Importantes TodoAlDia',
+        channelDescription:
+            'Avisos insistentes tipo alarma para medicamentos, insulina y citas médicas',
+        importance: Importance.max,
+        priority: Priority.max,
+        category: AndroidNotificationCategory.alarm,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        playSound: true,
+        enableVibration: true,
+        vibrationPattern: Int64List.fromList([0, 800, 400, 800, 400, 1000]),
+        // Flag nativo FLAG_INSISTENT (4): repite el sonido hasta atender el aviso
+        additionalFlags: Int32List.fromList([4]),
+        fullScreenIntent: true,
+      );
+      return NotificationDetails(android: insistentAndroidDetails);
+    }
 
-    const androidDetails = AndroidNotificationDetails(
+    const normalAndroidDetails = AndroidNotificationDetails(
       'atiempo_recordatorios_channel',
       'Recordatorios TodoAlDia',
       channelDescription:
@@ -57,8 +77,21 @@ class NotificationService {
       playSound: true,
       enableVibration: true,
     );
+    return const NotificationDetails(android: normalAndroidDetails);
+  }
 
-    const details = NotificationDetails(android: androidDetails);
+  Future<void> scheduleReminderNotification(ReminderModel reminder) async {
+    if (reminder.id.isEmpty) return;
+    if (!reminder.esDiario && reminder.completado) return;
+    await init();
+
+    // Limpiar cualquier repetición previa antes de reprogramar
+    await cancelReminderNotification(reminder.id);
+
+    final bool useAlarm =
+        reminder.esInsistente ||
+        reminder.categoria == ReminderCategory.citaMedica;
+    final details = _buildNotificationDetails(useAlarm);
 
     if (reminder.esDiario) {
       final now = tz.TZDateTime.now(tz.local);
@@ -83,13 +116,30 @@ class NotificationService {
 
       await _plugin.zonedSchedule(
         id: _notificationIdFromString(reminder.id),
-        title: '🔄 ${reminder.titulo}',
+        title: useAlarm ? '🚨 ${reminder.titulo}' : '🔄 ${reminder.titulo}',
         body: bodyText,
         scheduledDate: scheduled,
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
       );
+
+      // Repeticiones diarias de respaldo (+1, +5, +10, +15 min)
+      if (useAlarm) {
+        for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
+          final offset = _insistentRepeatOffsets[i];
+          final repeatDate = scheduled.add(Duration(minutes: offset));
+          await _plugin.zonedSchedule(
+            id: _notificationIdFromString('${reminder.id}_rep_$i'),
+            title: '🚨 Recordatorio pendiente: ${reminder.titulo}',
+            body: '$bodyText (Aviso +$offset min)',
+            scheduledDate: repeatDate,
+            notificationDetails: details,
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            matchDateTimeComponents: DateTimeComponents.time,
+          );
+        }
+      }
       return;
     }
 
@@ -105,21 +155,42 @@ class NotificationService {
     final tzScheduled = tz.TZDateTime.from(scheduledDate, tz.local);
 
     final String bodyText = reminder.descripcion.isNotEmpty
-        ? '${reminder.categoria.label}: ${reminder.descripcion}'
+        ? '${reminder.categoria.label}:${reminder.descripcion}'
         : 'Recordatorio de ${reminder.categoria.label}';
 
     await _plugin.zonedSchedule(
       id: _notificationIdFromString(reminder.id),
-      title: '⏰ ${reminder.titulo}',
+      title: useAlarm ? '🚨 ${reminder.titulo}' : '⏰${reminder.titulo}',
       body: bodyText,
       scheduledDate: tzScheduled,
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
     );
+
+    // Repeticiones escalonadas para recordatorios puntuales importantes (+1, +5, +10, +15 min)
+    if (useAlarm) {
+      for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
+        final offset = _insistentRepeatOffsets[i];
+        final repeatDate = tzScheduled.add(Duration(minutes: offset));
+        await _plugin.zonedSchedule(
+          id: _notificationIdFromString('${reminder.id}_rep_$i'),
+          title: '🚨 No olvides: ${reminder.titulo}',
+          body: '$bodyText (Repetición +$offset min)',
+          scheduledDate: repeatDate,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        );
+      }
+    }
   }
 
   Future<void> cancelReminderNotification(String reminderId) async {
     await init();
     await _plugin.cancel(id: _notificationIdFromString(reminderId));
+    for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
+      await _plugin.cancel(
+        id: _notificationIdFromString('${reminderId}_rep_$i'),
+      );
+    }
   }
 }

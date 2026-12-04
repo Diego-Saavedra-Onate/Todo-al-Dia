@@ -27,6 +27,7 @@ class ReminderModel {
   final int minutosAnticipacion;
   final bool completado;
   final bool esDiario;
+  final bool esInsistente;
   final String? ultimaFechaCompletado;
 
   ReminderModel({
@@ -39,6 +40,7 @@ class ReminderModel {
     this.minutosAnticipacion = 60,
     this.completado = false,
     this.esDiario = false,
+    this.esInsistente = false,
     this.ultimaFechaCompletado,
   });
 
@@ -57,16 +59,21 @@ class ReminderModel {
 
   factory ReminderModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
+    final categoria = ReminderCategory.fromValue(data['categoria']);
+    final bool defaultInsistente =
+        categoria == ReminderCategory.citaMedica || (data['esDiario'] ?? false);
+
     return ReminderModel(
       id: doc.id,
       userId: data['userId'] ?? '',
       titulo: data['titulo'] ?? '',
       descripcion: data['descripcion'] ?? '',
-      categoria: ReminderCategory.fromValue(data['categoria']),
+      categoria: categoria,
       fechaHora: (data['fechaHora'] as Timestamp).toDate(),
       minutosAnticipacion: data['minutosAnticipacion'] ?? 60,
       completado: data['completado'] ?? false,
       esDiario: data['esDiario'] ?? false,
+      esInsistente: data['esInsistente'] ?? defaultInsistente,
       ultimaFechaCompletado: data['ultimaFechaCompletado'],
     );
   }
@@ -81,6 +88,7 @@ class ReminderModel {
       'minutosAnticipacion': minutosAnticipacion,
       'completado': completado,
       'esDiario': esDiario,
+      'esInsistente': esInsistente,
       'ultimaFechaCompletado': ultimaFechaCompletado,
     };
   }

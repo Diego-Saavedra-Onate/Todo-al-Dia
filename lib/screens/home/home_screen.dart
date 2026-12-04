@@ -125,11 +125,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 stream: _firestoreService.streamUserProfile(currentUser.uid),
                 builder: (context, snapshot) {
                   final userProfile = snapshot.data;
+                  final rawFirestoreName = userProfile?.nombre.trim() ?? '';
+                  final rawAuthName = currentUser.displayName?.trim() ?? '';
+                  final emailFallback =
+                      (currentUser.email != null &&
+                          currentUser.email!.contains('@'))
+                      ? currentUser.email!.split('@').first
+                      : 'Usuario';
+
                   final displayNombre =
-                      (userProfile?.nombre != null &&
-                          userProfile!.nombre.trim().isNotEmpty)
-                      ? userProfile.nombre
-                      : (currentUser.displayName ?? 'Usuario');
+                      (rawFirestoreName.isNotEmpty &&
+                          rawFirestoreName != 'Usuario')
+                      ? rawFirestoreName
+                      : (rawAuthName.isNotEmpty && rawAuthName != 'Usuario')
+                      ? rawAuthName
+                      : emailFallback;
+
                   final photoUrl =
                       userProfile?.photoUrl ?? currentUser.photoURL;
 

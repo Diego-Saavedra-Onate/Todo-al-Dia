@@ -27,6 +27,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
   final FirestoreService _firestoreService = FirestoreService();
 
   late bool _esDiario;
+  late bool _esInsistente;
   ReminderCategory _selectedCategory = ReminderCategory.citaMedica;
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 10, minute: 0);
@@ -43,6 +44,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final existing = widget.reminderToEdit;
     if (existing != null) {
       _esDiario = existing.esDiario;
+      _esInsistente = existing.esInsistente;
       _selectedCategory = existing.categoria;
       _tituloController.text = existing.titulo;
       _descripcionController.text = existing.descripcion;
@@ -55,6 +57,8 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     } else {
       _esDiario = widget.initialIsDaily;
       _minutosAnticipacion = _esDiario ? 0 : 60;
+      _esInsistente =
+          _esDiario || _selectedCategory == ReminderCategory.citaMedica;
     }
   }
 
@@ -161,6 +165,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
           minutosAnticipacion: _minutosAnticipacion,
           completado: false,
           esDiario: _esDiario,
+          esInsistente: _esInsistente,
         );
         await _firestoreService.updateReminder(updatedReminder);
       } else {
@@ -174,6 +179,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
           minutosAnticipacion: _minutosAnticipacion,
           completado: false,
           esDiario: _esDiario,
+          esInsistente: _esInsistente,
         );
         await _firestoreService.createReminder(newReminder);
       }
@@ -266,6 +272,9 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                   setState(() {
                     _esDiario = set.first;
                     _minutosAnticipacion = _esDiario ? 0 : 60;
+                    _esInsistente =
+                        _esDiario ||
+                        _selectedCategory == ReminderCategory.citaMedica;
                   });
                 },
               ),
@@ -301,7 +310,11 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                   ],
                   selected: {_selectedCategory},
                   onSelectionChanged: (set) {
-                    setState(() => _selectedCategory = set.first);
+                    setState(() {
+                      _selectedCategory = set.first;
+                      _esInsistente =
+                          _selectedCategory == ReminderCategory.citaMedica;
+                    });
                   },
                 ),
                 const SizedBox(height: 20),
@@ -430,7 +443,42 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                   }
                 },
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
+
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: _esInsistente
+                        ? AppColors.emeraldGreen
+                        : Colors.grey.shade300,
+                  ),
+                ),
+                child: SwitchListTile(
+                  value: _esInsistente,
+                  activeThumbColor: AppColors.emeraldGreen,
+                  secondary: Icon(
+                    Icons.alarm_on_rounded,
+                    color: _esInsistente
+                        ? AppColors.emeraldGreen
+                        : AppColors.royalBlue,
+                  ),
+                  title: const Text(
+                    'Alarma insistente (Importante)',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primaryBlue,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Suena como alarma y vuelve a avisar al 1, 5, 10 y 15 min hasta marcarlo como listo.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  onChanged: (val) => setState(() => _esInsistente = val),
+                ),
+              ),
+              const SizedBox(height: 24),
 
               ElevatedButton.icon(
                 onPressed: _isSaving ? null : _saveReminder,

@@ -15,10 +15,25 @@ class FirestoreService {
         .map((info) => info.providerId)
         .toList();
 
+    final String? providerName = firebaseUser.providerData
+        .map((p) => p.displayName)
+        .firstWhere(
+          (n) => n != null && n.trim().isNotEmpty,
+          orElse: () => null,
+        );
+
+    final String resolvedName =
+        (customName != null && customName.trim().isNotEmpty)
+        ? customName.trim()
+        : (firebaseUser.displayName != null &&
+              firebaseUser.displayName!.trim().isNotEmpty)
+        ? firebaseUser.displayName!.trim()
+        : (providerName?.trim() ?? 'Usuario');
+
     if (!doc.exists) {
       final newUser = UserModel(
         uid: firebaseUser.uid,
-        nombre: customName ?? firebaseUser.displayName ?? 'Usuario',
+        nombre: resolvedName,
         email: firebaseUser.email ?? '',
         photoUrl: firebaseUser.photoURL,
         proveedoresVinculados: proveedores,
@@ -26,7 +41,15 @@ class FirestoreService {
       );
       await userRef.set(newUser.toMap());
     } else {
+      final currentStoredName = doc.data()?['nombre'] as String?;
+      final bool shouldReplaceName =
+          (currentStoredName == null ||
+              currentStoredName.trim().isEmpty ||
+              currentStoredName == 'Usuario') &&
+          resolvedName != 'Usuario';
+
       await userRef.update({
+        if (shouldReplaceName) 'nombre': resolvedName,
         'email': firebaseUser.email ?? doc.data()?['email'],
         'proveedoresVinculados': proveedores,
         if (firebaseUser.photoURL != null && doc.data()?['photoUrl'] == null)
@@ -125,5 +148,30 @@ class FirestoreService {
     await _notificationService.cancelReminderNotification(reminder.id);
     await _db.collection('reminders').doc(reminder.id).update(reminder.toMap());
     await _notificationService.scheduleReminderNotification(reminder);
+  }
+
+  // Eliminar todos los recordatorios y el perfil del usuario en Firestore
+  Future<void> deleteAllUserData(String uid) async {
+    final remindersSnap = await _db
+        .collection('reminders')
+        .where('userId', isEqualTo: uid)
+        .get();
+
+    for (final doc in remindersSnap.docs) {
+      await _notificationService.cancelReminderNotification(doc.id);
+    }
+
+    // Borrar en lotes de hasta 450 operaciones (límite Firestore: 500 por batch)
+    const int batchLimit = 450;
+    for (int i = 0; i < remindersSnap.docs.length; i += batchLimit) {
+      final batch = _db.batch();
+      final chunk = remindersSnap.docs.skip(i).take(batchLimit);
+      for (final doc in chunk) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    }
+
+    await _db.collection('users').doc(uid).delete();
   }
 }
