@@ -8,6 +8,7 @@ import 'package:atiempo/models/user_model.dart';
 import 'package:atiempo/services/auth_service.dart';
 import 'package:atiempo/services/firestore_service.dart';
 import 'package:atiempo/services/storage_service.dart';
+import 'package:atiempo/services/font_size_service.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
   const ProfileSettingsScreen({super.key});
@@ -437,7 +438,99 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 2: Cuenta Google Vinculada
+                        // Sección 2: Accesibilidad / Tamaño de letra
+                        Card(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: ValueListenableBuilder<double>(
+                              valueListenable: FontSizeService().scaleNotifier,
+                              builder: (context, currentScale, _) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.format_size_rounded,
+                                          color: AppColors.primaryBlue,
+                                        ),
+                                        SizedBox(width: 8),
+                                        Text(
+                                          'Tamaño de letra',
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.primaryBlue,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    const Text(
+                                      'Elige el tamaño más cómodo para leer sin esfuerzo:',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Color(0xFF475569),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        _buildFontOptionChip(
+                                          label: 'Pequeña',
+                                          scale: 0.88,
+                                          currentScale: currentScale,
+                                        ),
+                                        _buildFontOptionChip(
+                                          label: 'Normal',
+                                          scale: 1.0,
+                                          currentScale: currentScale,
+                                        ),
+                                        _buildFontOptionChip(
+                                          label: 'Grande',
+                                          scale: 1.2,
+                                          currentScale: currentScale,
+                                        ),
+                                        _buildFontOptionChip(
+                                          label: 'Muy Grande',
+                                          scale: 1.38,
+                                          currentScale: currentScale,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 14),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.softMintBg,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: AppColors.lightSky,
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'Vista previa: Así se verán tus citas y rutinas diarias.',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.primaryBlue,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Sección 3: Cuenta Google Vinculada
                         Card(
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
@@ -527,7 +620,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 3: Correo y Contraseña
+                        // Sección 4: Correo y Contraseña
                         Card(
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
@@ -624,6 +717,28 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildFontOptionChip({
+    required String label,
+    required double scale,
+    required double currentScale,
+  }) {
+    final isSelected = (currentScale - scale).abs() < 0.02;
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontWeight: FontWeight.bold,
+          color: isSelected ? Colors.white : AppColors.primaryBlue,
+        ),
+      ),
+      selected: isSelected,
+      selectedColor: AppColors.emeraldGreen,
+      backgroundColor: AppColors.lightSky,
+      checkmarkColor: Colors.white,
+      onSelected: (_) => FontSizeService().setScale(scale),
     );
   }
 }

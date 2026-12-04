@@ -314,11 +314,11 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                   filled: true,
                   fillColor: Colors.white,
                   labelText: _esDiario
-                      ? 'Ej: Inyección de insulina / Tomar agua'
+                      ? 'Ej: Tomar Agua / Ducha Previa / etc'
                       : _selectedCategory == ReminderCategory.citaMedica
-                      ? 'Ej: Control médico / Dentista'
+                      ? 'Ej: Dentista / Medico / Psicologa'
                       : _selectedCategory == ReminderCategory.pago
-                      ? 'Ej: Cuenta de la luz / Agua'
+                      ? 'Ej: Cuentas / Membresias / Deudas'
                       : 'Ej: Reunión / Cumpleaños',
                   prefixIcon: const Icon(
                     Icons.title_rounded,
@@ -339,7 +339,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                   filled: true,
                   fillColor: Colors.white,
                   labelText: _esDiario
-                      ? 'Indicaciones (dosis, vaso de agua, con comida...)'
+                      ? 'Indicaciones (Remedios, Estudios, Etc)'
                       : 'Notas adicionales (lugar, monto, doctor...)',
                   prefixIcon: const Icon(
                     Icons.notes_rounded,
