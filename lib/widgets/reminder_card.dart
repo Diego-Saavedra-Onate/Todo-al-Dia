@@ -6,12 +6,14 @@ class ReminderCard extends StatelessWidget {
   final ReminderModel reminder;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final VoidCallback? onToggleAlarm;
 
   const ReminderCard({
     super.key,
     required this.reminder,
     required this.onTap,
     required this.onDelete,
+    this.onToggleAlarm,
   });
 
   Color _categoryColor() {
@@ -156,6 +158,21 @@ class ReminderCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (!isAutoCompleted && onToggleAlarm != null)
+                IconButton(
+                  tooltip: reminder.esInsistente
+                      ? 'Desactivar alarma insistente'
+                      : 'Activar alarma insistente',
+                  icon: Icon(
+                    reminder.esInsistente
+                        ? Icons.alarm_on_rounded
+                        : Icons.alarm_off_rounded,
+                    color: reminder.esInsistente
+                        ? AppColors.emeraldGreen
+                        : const Color(0xFF94A3B8),
+                  ),
+                  onPressed: onToggleAlarm,
+                ),
               IconButton(
                 tooltip: 'Eliminar',
                 icon: const Icon(

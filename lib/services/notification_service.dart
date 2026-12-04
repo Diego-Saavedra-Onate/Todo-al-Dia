@@ -30,7 +30,19 @@ class NotificationService {
 
     const initSettings = InitializationSettings(android: androidSettings);
 
-    await _plugin.initialize(settings: initSettings);
+    await _plugin.initialize(
+      settings: initSettings,
+      onDidReceiveNotificationResponse: _onNotificationTap,
+    );
+
+    // Capturar si la app fue abierta desde una notificación cuando estaba cerrada
+    final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+    if (launchDetails?.didNotificationLaunchApp ?? false) {
+      final response = launchDetails!.notificationResponse;
+      if (response != null) {
+        await _onNotificationTap(response);
+      }
+    }
 
     final androidImpl = _plugin
         .resolvePlatformSpecificImplementation<
@@ -40,6 +52,12 @@ class NotificationService {
     await androidImpl?.requestExactAlarmsPermission();
 
     _initialized = true;
+  }
+
+  Future<void> _onNotificationTap(NotificationResponse response) async {
+    final reminderId = response.payload;
+    if (reminderId == null || reminderId.isEmpty) return;
+    await cancelInsistentRepetitions(reminderId);
   }
 
   int _notificationIdFromString(String key) {
@@ -60,8 +78,9 @@ class NotificationService {
         playSound: true,
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 800, 400, 800, 400, 1000]),
-        // Flag nativo FLAG_INSISTENT (4): repite el sonido hasta atender el aviso
+        // Flag nativo FLAG_INSISTENT (4): repite el sonido durante máximo 15 segundos
         additionalFlags: Int32List.fromList([4]),
+        timeoutAfter: 15000,
         fullScreenIntent: true,
       );
       return NotificationDetails(android: insistentAndroidDetails);
@@ -88,9 +107,7 @@ class NotificationService {
     // Limpiar cualquier repetición previa antes de reprogramar
     await cancelReminderNotification(reminder.id);
 
-    final bool useAlarm =
-        reminder.esInsistente ||
-        reminder.categoria == ReminderCategory.citaMedica;
+    final bool useAlarm = reminder.esInsistente;
     final details = _buildNotificationDetails(useAlarm);
 
     if (reminder.esDiario) {
@@ -122,9 +139,10 @@ class NotificationService {
         notificationDetails: details,
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
+        payload: reminder.id,
       );
 
-      // Repeticiones diarias de respaldo (+1, +5, +10, +15 min)
+      // Repeticiones diarias de respaldo (+1, +5, +10, +15 min, máx 15s c/u)
       if (useAlarm) {
         for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
           final offset = _insistentRepeatOffsets[i];
@@ -137,6 +155,7 @@ class NotificationService {
             notificationDetails: details,
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
             matchDateTimeComponents: DateTimeComponents.time,
+            payload: reminder.id,
           );
         }
       }
@@ -165,9 +184,10 @@ class NotificationService {
       scheduledDate: tzScheduled,
       notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      payload: reminder.id,
     );
 
-    // Repeticiones escalonadas para recordatorios puntuales importantes (+1, +5, +10, +15 min)
+    // Repeticiones escalonadas (+1, +5, +10, +15 min, máx 15s c/u)
     if (useAlarm) {
       for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
         final offset = _insistentRepeatOffsets[i];
@@ -179,18 +199,25 @@ class NotificationService {
           scheduledDate: repeatDate,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: reminder.id,
         );
       }
     }
   }
 
-  Future<void> cancelReminderNotification(String reminderId) async {
-    await init();
-    await _plugin.cancel(id: _notificationIdFromString(reminderId));
+  /// Cancela únicamente las repeticiones (+1, +5, +10, +15 min) sin borrar la alarma base
+  Future<void> cancelInsistentRepetitions(String reminderId) async {
     for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
       await _plugin.cancel(
         id: _notificationIdFromString('${reminderId}_rep_$i'),
       );
     }
+  }
+
+  /// Cancela tanto la notificación principal como todas sus repeticiones
+  Future<void> cancelReminderNotification(String reminderId) async {
+    await init();
+    await _plugin.cancel(id: _notificationIdFromString(reminderId));
+    await cancelInsistentRepetitions(reminderId);
   }
 }

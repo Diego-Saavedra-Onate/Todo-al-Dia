@@ -84,6 +84,7 @@ class FirestoreService {
       minutosAnticipacion: reminder.minutosAnticipacion,
       completado: false,
       esDiario: reminder.esDiario,
+      esInsistente: reminder.esInsistente,
     );
     await _notificationService.scheduleReminderNotification(savedReminder);
     return docRef.id;
@@ -104,6 +105,28 @@ class FirestoreService {
         });
   }
 
+  // Activar o desactivar la alarma insistente de un recordatorio
+  Future<void> toggleReminderInsistent(ReminderModel reminder) async {
+    final nuevoEstado = !reminder.esInsistente;
+    await _db.collection('reminders').doc(reminder.id).update({
+      'esInsistente': nuevoEstado,
+    });
+    final updated = ReminderModel(
+      id: reminder.id,
+      userId: reminder.userId,
+      titulo: reminder.titulo,
+      descripcion: reminder.descripcion,
+      categoria: reminder.categoria,
+      fechaHora: reminder.fechaHora,
+      minutosAnticipacion: reminder.minutosAnticipacion,
+      completado: reminder.completado,
+      esDiario: reminder.esDiario,
+      esInsistente: nuevoEstado,
+      ultimaFechaCompletado: reminder.ultimaFechaCompletado,
+    );
+    await _notificationService.scheduleReminderNotification(updated);
+  }
+
   // Marcar como completado o pendiente (soporta reinicio diario)
   Future<void> toggleReminderCompleted(
     ReminderModel reminder,
@@ -113,6 +136,9 @@ class FirestoreService {
       await _db.collection('reminders').doc(reminder.id).update({
         'ultimaFechaCompletado': isCompleted ? ReminderModel.todayKey() : null,
       });
+      if (isCompleted) {
+        await _notificationService.cancelInsistentRepetitions(reminder.id);
+      }
       return;
     }
 
@@ -132,6 +158,7 @@ class FirestoreService {
         minutosAnticipacion: reminder.minutosAnticipacion,
         completado: false,
         esDiario: false,
+        esInsistente: reminder.esInsistente,
       );
       await _notificationService.scheduleReminderNotification(reactivated);
     }
@@ -161,7 +188,6 @@ class FirestoreService {
       await _notificationService.cancelReminderNotification(doc.id);
     }
 
-    // Borrar en lotes de hasta 450 operaciones (límite Firestore: 500 por batch)
     const int batchLimit = 450;
     for (int i = 0; i < remindersSnap.docs.length; i += batchLimit) {
       final batch = _db.batch();

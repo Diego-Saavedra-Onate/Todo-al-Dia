@@ -9,7 +9,6 @@ import 'package:atiempo/screens/reminders/add_reminder_screen.dart';
 import 'package:atiempo/services/auth_service.dart';
 import 'package:atiempo/services/firestore_service.dart';
 import 'package:atiempo/widgets/reminder_card.dart';
-import 'package:atiempo/services/notification_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -32,6 +31,54 @@ class _HomeScreenState extends State<HomeScreen> {
       return MemoryImage(base64Decode(base64Str));
     }
     return NetworkImage(photoUrl);
+  }
+
+  Future<void> _confirmSignOut() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cerrar sesión'),
+        content: const Text(
+          '¿Seguro que deseas cerrar tu sesión en TodoAlDia?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryBlue,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await _authService.signOut();
+    }
+  }
+
+  Future<void> _toggleAlarm(ReminderModel reminder) async {
+    final estabaActiva = reminder.esInsistente;
+    await _firestoreService.toggleReminderInsistent(reminder);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          estabaActiva
+              ? 'Alarma insistente desactivada para "${reminder.titulo}".'
+              : 'Alarma insistente activada para "${reminder.titulo}".',
+        ),
+        backgroundColor: estabaActiva
+            ? AppColors.primaryBlue
+            : AppColors.emeraldGreen,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _confirmDelete(ReminderModel reminder) async {
@@ -94,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: 'Cerrar sesión',
             icon: const Icon(Icons.logout_rounded),
-            onPressed: () => _authService.signOut(),
+            onPressed: _confirmSignOut,
           ),
         ],
       ),
@@ -424,6 +471,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   AddReminderScreen(reminderToEdit: item),
                             ),
                           ),
+                          onToggleAlarm: () => _toggleAlarm(item),
                           onDelete: () => _confirmDelete(item),
                         );
                       },
