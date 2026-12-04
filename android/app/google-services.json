@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "63325889758-vced51knqjnagm96mrvcu5rq5rhjtpuh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.atiempo",
+            "certificate_hash": "3ab093a0d0f159b9c242ad6366026ffcf30a8d73"
+          }
+        },
+        {
           "client_id": "63325889758-vl27n9rpfqqavaskjsn2ovjc9rgvmnbg.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
