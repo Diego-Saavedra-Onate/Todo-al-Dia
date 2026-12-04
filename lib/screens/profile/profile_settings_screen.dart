@@ -9,6 +9,7 @@ import 'package:atiempo/services/auth_service.dart';
 import 'package:atiempo/services/firestore_service.dart';
 import 'package:atiempo/services/storage_service.dart';
 import 'package:atiempo/services/font_size_service.dart';
+import 'package:atiempo/services/theme_service.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
   const ProfileSettingsScreen({super.key});
@@ -80,8 +81,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   }
 
   void _showPhotoSourceSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
+      backgroundColor: isDark ? AppColors.darkCard : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -91,19 +94,19 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'Cambiar foto de perfil',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.primaryBlue,
+                  color: isDark ? Colors.white : AppColors.primaryBlue,
                 ),
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.photo_library_rounded,
-                  color: AppColors.royalBlue,
+                  color: isDark ? AppColors.skyBlue : AppColors.royalBlue,
                 ),
                 title: const Text('Elegir de la Galería'),
                 onTap: () {
@@ -374,6 +377,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? AppColors.darkCard : Colors.white;
+    final titleColor = isDark ? Colors.white : AppColors.primaryBlue;
+    final subtitleColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
+    final iconAccent = isDark ? AppColors.skyBlue : AppColors.royalBlue;
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -388,7 +399,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(gradient: AppColors.fullScreenGradient),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? AppColors.darkFullScreenGradient
+              : AppColors.fullScreenGradient,
+        ),
         child: SafeArea(
           child: StreamBuilder<UserModel?>(
             stream: _firestoreService.streamUserProfile(user.uid),
@@ -429,13 +444,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             children: [
                               CircleAvatar(
                                 radius: 54,
-                                backgroundColor: AppColors.lightSky,
+                                backgroundColor: isDark
+                                    ? AppColors.darkSurface
+                                    : AppColors.lightSky,
                                 backgroundImage: _buildAvatarProvider(photoUrl),
                                 child: photoUrl == null
-                                    ? const Icon(
+                                    ? Icon(
                                         Icons.person_rounded,
                                         size: 56,
-                                        color: AppColors.primaryBlue,
+                                        color: isDark
+                                            ? AppColors.skyBlue
+                                            : AppColors.primaryBlue,
                                       )
                                     : null,
                               ),
@@ -464,6 +483,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
                         // Sección 1: Nombre
                         Card(
+                          color: cardColor,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),
@@ -472,23 +492,23 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Nombre visible',
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryBlue,
+                                    color: titleColor,
                                   ),
                                 ),
                                 const SizedBox(height: 12),
                                 TextField(
                                   controller: _nameController,
                                   textCapitalization: TextCapitalization.words,
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     labelText: 'Tu nombre',
                                     prefixIcon: Icon(
                                       Icons.badge_outlined,
-                                      color: AppColors.royalBlue,
+                                      color: iconAccent,
                                     ),
                                   ),
                                 ),
@@ -507,100 +527,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 2: Accesibilidad / Tamaño de letra
+                        // Sección 2: Apariencia y Accesibilidad (Modo Oscuro + Tamaño de letra)
                         Card(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: ValueListenableBuilder<double>(
-                              valueListenable: FontSizeService().scaleNotifier,
-                              builder: (context, currentScale, _) {
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Row(
-                                      children: [
-                                        Icon(
-                                          Icons.format_size_rounded,
-                                          color: AppColors.primaryBlue,
-                                        ),
-                                        SizedBox(width: 8),
-                                        Text(
-                                          'Tamaño de letra',
-                                          style: TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.bold,
-                                            color: AppColors.primaryBlue,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    const Text(
-                                      'Elige el tamaño más cómodo para leer sin esfuerzo:',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: Color(0xFF475569),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: [
-                                        _buildFontOptionChip(
-                                          label: 'Pequeña',
-                                          scale: 0.88,
-                                          currentScale: currentScale,
-                                        ),
-                                        _buildFontOptionChip(
-                                          label: 'Normal',
-                                          scale: 1.0,
-                                          currentScale: currentScale,
-                                        ),
-                                        _buildFontOptionChip(
-                                          label: 'Grande',
-                                          scale: 1.2,
-                                          currentScale: currentScale,
-                                        ),
-                                        _buildFontOptionChip(
-                                          label: 'Muy Grande',
-                                          scale: 1.38,
-                                          currentScale: currentScale,
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 14),
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.softMintBg,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: AppColors.lightSky,
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        'Vista previa: Así se verán tus citas y rutinas diarias.',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.primaryBlue,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Sección 3: Cuenta Google Vinculada
-                        Card(
+                          color: cardColor,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),
@@ -609,20 +538,170 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                ValueListenableBuilder<ThemeMode>(
+                                  valueListenable:
+                                      ThemeService().themeModeNotifier,
+                                  builder: (context, mode, _) {
+                                    final darkEnabled = mode == ThemeMode.dark;
+                                    return SwitchListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      value: darkEnabled,
+                                      activeThumbColor: AppColors.emeraldGreen,
+                                      secondary: Icon(
+                                        darkEnabled
+                                            ? Icons.dark_mode_rounded
+                                            : Icons.light_mode_rounded,
+                                        color: darkEnabled
+                                            ? AppColors.skyBlue
+                                            : AppColors.primaryBlue,
+                                      ),
+                                      title: Text(
+                                        'Modo oscuro',
+                                        style: TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.bold,
+                                          color: titleColor,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        darkEnabled
+                                            ? 'Activado (descansa la vista de noche)'
+                                            : 'Desactivado (tema claro)',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: subtitleColor,
+                                        ),
+                                      ),
+                                      onChanged: (val) =>
+                                          ThemeService().setDarkMode(val),
+                                    );
+                                  },
+                                ),
+                                const Divider(height: 24),
+                                ValueListenableBuilder<double>(
+                                  valueListenable:
+                                      FontSizeService().scaleNotifier,
+                                  builder: (context, currentScale, _) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              Icons.format_size_rounded,
+                                              color: titleColor,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              'Tamaño de letra',
+                                              style: TextStyle(
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.bold,
+                                                color: titleColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Elige el tamaño más cómodo para leer sin esfuerzo:',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: subtitleColor,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 14),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: [
+                                            _buildFontOptionChip(
+                                              label: 'Pequeña',
+                                              scale: 0.88,
+                                              currentScale: currentScale,
+                                              isDark: isDark,
+                                            ),
+                                            _buildFontOptionChip(
+                                              label: 'Normal',
+                                              scale: 1.0,
+                                              currentScale: currentScale,
+                                              isDark: isDark,
+                                            ),
+                                            _buildFontOptionChip(
+                                              label: 'Grande',
+                                              scale: 1.2,
+                                              currentScale: currentScale,
+                                              isDark: isDark,
+                                            ),
+                                            _buildFontOptionChip(
+                                              label: 'Muy Grande',
+                                              scale: 1.38,
+                                              currentScale: currentScale,
+                                              isDark: isDark,
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 14),
+                                        Container(
+                                          width: double.infinity,
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                            color: isDark
+                                                ? AppColors.darkSurface
+                                                : AppColors.softMintBg,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            border: Border.all(
+                                              color: isDark
+                                                  ? const Color(0xFF334155)
+                                                  : AppColors.lightSky,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'Vista previa: Así se verán tus citas y rutinas diarias.',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: titleColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Sección 3: Cuenta Google Vinculada
+                        Card(
+                          color: cardColor,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
                                   'Cuenta de acceso vinculada',
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryBlue,
+                                    color: titleColor,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                const Text(
+                                Text(
                                   'Vincula tu cuenta de Google para entrar con un toque sin perder tus recordatorios.',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Color(0xFF475569),
+                                    color: subtitleColor,
                                   ),
                                 ),
                                 const SizedBox(height: 12),
@@ -646,7 +725,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                     style: TextStyle(
                                       color: isGoogleLinked
                                           ? AppColors.emeraldGreen
-                                          : const Color(0xFF64748B),
+                                          : subtitleColor,
                                     ),
                                   ),
                                   trailing: isGoogleLinked
@@ -658,11 +737,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                                   totalLinked:
                                                       linkedProviders.length,
                                                 ),
-                                          child: const Text(
+                                          child: Text(
                                             'Desvincular',
-                                            style: TextStyle(
-                                              color: AppColors.royalBlue,
-                                            ),
+                                            style: TextStyle(color: iconAccent),
                                           ),
                                         )
                                       : ElevatedButton(
@@ -675,9 +752,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                                 ),
                                           style: ElevatedButton.styleFrom(
                                             minimumSize: const Size(100, 40),
-                                            backgroundColor: AppColors.lightSky,
-                                            foregroundColor:
-                                                AppColors.primaryBlue,
+                                            backgroundColor: isDark
+                                                ? AppColors.darkSurface
+                                                : AppColors.lightSky,
+                                            foregroundColor: titleColor,
                                             elevation: 0,
                                           ),
                                           child: const Text('Vincular'),
@@ -691,6 +769,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
                         // Sección 4: Correo y Contraseña
                         Card(
+                          color: cardColor,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
                           ),
@@ -699,23 +778,23 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Seguridad y Credenciales',
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryBlue,
+                                    color: titleColor,
                                   ),
                                 ),
                                 const SizedBox(height: 12),
                                 TextField(
                                   controller: _emailController,
                                   keyboardType: TextInputType.emailAddress,
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     labelText: 'Correo electrónico',
                                     prefixIcon: Icon(
                                       Icons.email_outlined,
-                                      color: AppColors.royalBlue,
+                                      color: iconAccent,
                                     ),
                                   ),
                                 ),
@@ -727,7 +806,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                       double.infinity,
                                       48,
                                     ),
-                                    foregroundColor: AppColors.primaryBlue,
+                                    foregroundColor: titleColor,
                                     side: const BorderSide(
                                       color: AppColors.skyBlue,
                                     ),
@@ -739,11 +818,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                   TextField(
                                     controller: _passwordController,
                                     obscureText: true,
-                                    decoration: const InputDecoration(
+                                    decoration: InputDecoration(
                                       labelText: 'Nueva contraseña (mín. 6)',
                                       prefixIcon: Icon(
                                         Icons.lock_reset_rounded,
-                                        color: AppColors.royalBlue,
+                                        color: iconAccent,
                                       ),
                                     ),
                                   ),
@@ -757,7 +836,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                         double.infinity,
                                         48,
                                       ),
-                                      foregroundColor: AppColors.primaryBlue,
+                                      foregroundColor: titleColor,
                                       side: const BorderSide(
                                         color: AppColors.skyBlue,
                                       ),
@@ -773,9 +852,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
                         // Sección 5: Eliminar cuenta
                         Card(
+                          color: cardColor,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(18),
-                            side: BorderSide(color: Colors.red.shade200),
+                            side: BorderSide(
+                              color: isDark
+                                  ? Colors.red.shade900
+                                  : Colors.red.shade200,
+                            ),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -800,11 +884,11 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 6),
-                                const Text(
+                                Text(
                                   'Borra permanentemente tu cuenta y todos tus recordatorios asociados.',
                                   style: TextStyle(
                                     fontSize: 14,
-                                    color: Color(0xFF475569),
+                                    color: subtitleColor,
                                   ),
                                 ),
                                 const SizedBox(height: 12),
@@ -856,6 +940,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     required String label,
     required double scale,
     required double currentScale,
+    required bool isDark,
   }) {
     final isSelected = (currentScale - scale).abs() < 0.02;
     return ChoiceChip(
@@ -863,12 +948,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         label,
         style: TextStyle(
           fontWeight: FontWeight.bold,
-          color: isSelected ? Colors.white : AppColors.primaryBlue,
+          color: isSelected
+              ? Colors.white
+              : (isDark ? Colors.white : AppColors.primaryBlue),
         ),
       ),
       selected: isSelected,
       selectedColor: AppColors.emeraldGreen,
-      backgroundColor: AppColors.lightSky,
+      backgroundColor: isDark ? AppColors.darkSurface : AppColors.lightSky,
       checkmarkColor: Colors.white,
       onSelected: (_) => FontSizeService().setScale(scale),
     );

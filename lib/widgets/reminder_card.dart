@@ -16,7 +16,7 @@ class ReminderCard extends StatelessWidget {
     this.onToggleAlarm,
   });
 
-  Color _categoryColor() {
+  Color _categoryColor(bool isDark) {
     if (reminder.esDiario) return AppColors.tealGreen;
     switch (reminder.categoria) {
       case ReminderCategory.citaMedica:
@@ -24,7 +24,7 @@ class ReminderCard extends StatelessWidget {
       case ReminderCategory.pago:
         return AppColors.skyBlue;
       case ReminderCategory.evento:
-        return AppColors.primaryBlue;
+        return isDark ? AppColors.skyBlue : AppColors.primaryBlue;
     }
   }
 
@@ -53,20 +53,33 @@ class ReminderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _categoryColor();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = _categoryColor(isDark);
     final bool isAutoCompleted =
         !reminder.esDiario && reminder.fechaHora.isBefore(DateTime.now());
+
+    final Color cardBg = isDark
+        ? (isAutoCompleted ? AppColors.darkBg : AppColors.darkCard)
+        : (isAutoCompleted ? AppColors.softMintBg : Colors.white);
+
+    final Color titleColor = isDark
+        ? (isAutoCompleted ? const Color(0xFF64748B) : Colors.white)
+        : (isAutoCompleted ? const Color(0xFF64748B) : const Color(0xFF0F172A));
+
+    final Color descColor = isDark
+        ? (isAutoCompleted ? const Color(0xFF475569) : const Color(0xFF94A3B8))
+        : (isAutoCompleted ? const Color(0xFF94A3B8) : const Color(0xFF475569));
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: isAutoCompleted ? 0 : 2,
-      color: isAutoCompleted ? AppColors.softMintBg : Colors.white,
+      color: cardBg,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: isAutoCompleted
-              ? AppColors.lightSky
+              ? (isDark ? const Color(0xFF1E293B) : AppColors.lightSky)
               : color.withValues(alpha: 0.35),
           width: 1.3,
         ),
@@ -87,7 +100,9 @@ class ReminderCard extends StatelessWidget {
                   isAutoCompleted
                       ? Icons.check_circle_rounded
                       : _categoryIcon(),
-                  color: isAutoCompleted ? AppColors.royalBlue : color,
+                  color: isAutoCompleted
+                      ? (isDark ? AppColors.skyBlue : AppColors.royalBlue)
+                      : color,
                   size: 26,
                 ),
               ),
@@ -104,9 +119,7 @@ class ReminderCard extends StatelessWidget {
                         decoration: isAutoCompleted
                             ? TextDecoration.lineThrough
                             : null,
-                        color: isAutoCompleted
-                            ? const Color(0xFF64748B)
-                            : const Color(0xFF0F172A),
+                        color: titleColor,
                       ),
                     ),
                     if (reminder.descripcion.isNotEmpty) ...[
@@ -120,9 +133,7 @@ class ReminderCard extends StatelessWidget {
                           decoration: isAutoCompleted
                               ? TextDecoration.lineThrough
                               : null,
-                          color: isAutoCompleted
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF475569),
+                          color: descColor,
                         ),
                       ),
                     ],
@@ -175,9 +186,9 @@ class ReminderCard extends StatelessWidget {
                 ),
               IconButton(
                 tooltip: 'Eliminar',
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline_rounded,
-                  color: AppColors.royalBlue,
+                  color: isDark ? AppColors.skyBlue : AppColors.royalBlue,
                 ),
                 onPressed: onDelete,
               ),

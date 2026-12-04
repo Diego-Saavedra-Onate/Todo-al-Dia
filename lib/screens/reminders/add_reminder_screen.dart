@@ -227,10 +227,15 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
         ? _minutosAnticipacion
         : validOptions.first;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = isDark ? AppColors.darkCard : Colors.white;
+    final sectionTitleColor = isDark ? Colors.white : AppColors.primaryBlue;
+    final iconAccent = isDark ? AppColors.skyBlue : AppColors.royalBlue;
+
     return Scaffold(
-      backgroundColor: AppColors.softMintBg,
+      backgroundColor: isDark ? AppColors.darkBg : AppColors.softMintBg,
       appBar: AppBar(
-        backgroundColor: AppColors.primaryBlue,
+        backgroundColor: isDark ? AppColors.darkCard : AppColors.primaryBlue,
         foregroundColor: Colors.white,
         title: Text(
           _isEditing
@@ -245,12 +250,12 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Tipo de recordatorio',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.primaryBlue,
+                  color: sectionTitleColor,
                 ),
               ),
               const SizedBox(height: 10),
@@ -281,12 +286,12 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
               const SizedBox(height: 20),
 
               if (!_esDiario) ...[
-                const Text(
+                Text(
                   'Categoría',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primaryBlue,
+                    color: sectionTitleColor,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -325,7 +330,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: surfaceColor,
                   labelText: _esDiario
                       ? 'Ej: Tomar Agua / Ducha Previa / etc'
                       : _selectedCategory == ReminderCategory.citaMedica
@@ -333,10 +338,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                       : _selectedCategory == ReminderCategory.pago
                       ? 'Ej: Cuentas / Membresias / Deudas'
                       : 'Ej: Reunión / Cumpleaños',
-                  prefixIcon: const Icon(
-                    Icons.title_rounded,
-                    color: AppColors.royalBlue,
-                  ),
+                  prefixIcon: Icon(Icons.title_rounded, color: iconAccent),
                 ),
                 validator: (v) => (v == null || v.trim().isEmpty)
                     ? 'Escribe un título para identificarlo'
@@ -350,24 +352,21 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: surfaceColor,
                   labelText: _esDiario
                       ? 'Indicaciones (Remedios, Estudios, Etc)'
                       : 'Notas adicionales (lugar, monto, doctor...)',
-                  prefixIcon: const Icon(
-                    Icons.notes_rounded,
-                    color: AppColors.royalBlue,
-                  ),
+                  prefixIcon: Icon(Icons.notes_rounded, color: iconAccent),
                 ),
               ),
               const SizedBox(height: 20),
 
               Text(
                 _esDiario ? 'Hora diaria del aviso' : 'Fecha y Hora',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.primaryBlue,
+                  color: sectionTitleColor,
                 ),
               ),
               const SizedBox(height: 10),
@@ -380,8 +379,8 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                         icon: const Icon(Icons.calendar_today_rounded),
                         label: Text(_formatDate(_selectedDate)),
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppColors.primaryBlue,
+                          backgroundColor: surfaceColor,
+                          foregroundColor: sectionTitleColor,
                           minimumSize: const Size(0, 52),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -397,8 +396,8 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                       icon: const Icon(Icons.access_time_rounded),
                       label: Text(_formatTime(_selectedTime)),
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppColors.primaryBlue,
+                        backgroundColor: surfaceColor,
+                        foregroundColor: sectionTitleColor,
                         minimumSize: const Size(0, 52),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -410,23 +409,24 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
               ),
               const SizedBox(height: 20),
 
-              const Text(
+              Text(
                 '¿Cuándo quieres que te avise?',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.primaryBlue,
+                  color: sectionTitleColor,
                 ),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<int>(
                 initialValue: currentAnticipacion,
-                decoration: const InputDecoration(
+                dropdownColor: surfaceColor,
+                decoration: InputDecoration(
                   filled: true,
-                  fillColor: Colors.white,
+                  fillColor: surfaceColor,
                   prefixIcon: Icon(
                     Icons.notifications_active_outlined,
-                    color: AppColors.royalBlue,
+                    color: iconAccent,
                   ),
                 ),
                 items: validOptions
@@ -447,12 +447,14 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
 
               Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: surfaceColor,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: _esInsistente
                         ? AppColors.emeraldGreen
-                        : Colors.grey.shade300,
+                        : (isDark
+                              ? const Color(0xFF334155)
+                              : Colors.grey.shade300),
                   ),
                 ),
                 child: SwitchListTile(
@@ -460,20 +462,21 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                   activeThumbColor: AppColors.emeraldGreen,
                   secondary: Icon(
                     Icons.alarm_on_rounded,
-                    color: _esInsistente
-                        ? AppColors.emeraldGreen
-                        : AppColors.royalBlue,
+                    color: _esInsistente ? AppColors.emeraldGreen : iconAccent,
                   ),
-                  title: const Text(
+                  title: Text(
                     'Alarma insistente (Importante)',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primaryBlue,
+                      color: sectionTitleColor,
                     ),
                   ),
-                  subtitle: const Text(
-                    'Suena como alarma y vuelve a avisar al 1, 5, 10 y 15 min hasta marcarlo como listo.',
-                    style: TextStyle(fontSize: 13),
+                  subtitle: Text(
+                    'Suena máximo 15s por aviso al 1, 5, 10 y 15 min hasta marcarlo como listo.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark ? const Color(0xFF94A3B8) : null,
+                    ),
                   ),
                   onChanged: (val) => setState(() => _esInsistente = val),
                 ),

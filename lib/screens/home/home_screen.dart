@@ -119,6 +119,10 @@ class _HomeScreenState extends State<HomeScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeTabBg = isDark ? AppColors.darkCard : Colors.white;
+    final activeTabFg = isDark ? AppColors.skyBlue : AppColors.primaryBlue;
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -163,7 +167,11 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(gradient: AppColors.fullScreenGradient),
+        decoration: BoxDecoration(
+          gradient: isDark
+              ? AppColors.darkFullScreenGradient
+              : AppColors.fullScreenGradient,
+        ),
         child: SafeArea(
           child: Column(
             children: [
@@ -204,13 +212,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           child: CircleAvatar(
                             radius: 24,
-                            backgroundColor: AppColors.lightSky,
+                            backgroundColor: isDark
+                                ? AppColors.darkSurface
+                                : AppColors.lightSky,
                             backgroundImage: _buildAvatarProvider(photoUrl),
                             child: photoUrl == null
-                                ? const Icon(
-                                    Icons.person_rounded,
-                                    color: AppColors.primaryBlue,
-                                  )
+                                ? Icon(Icons.person_rounded, color: activeTabFg)
                                 : null,
                           ),
                         ),
@@ -237,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
+                    color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.18),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
@@ -249,7 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
                               color: _showDailyTab
-                                  ? Colors.white
+                                  ? activeTabBg
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -260,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Icons.repeat_rounded,
                                   size: 20,
                                   color: _showDailyTab
-                                      ? AppColors.primaryBlue
+                                      ? activeTabFg
                                       : Colors.white,
                                 ),
                                 const SizedBox(width: 6),
@@ -270,7 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: _showDailyTab
-                                        ? AppColors.primaryBlue
+                                        ? activeTabFg
                                         : Colors.white,
                                   ),
                                 ),
@@ -286,7 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             decoration: BoxDecoration(
                               color: !_showDailyTab
-                                  ? Colors.white
+                                  ? activeTabBg
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -297,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Icons.event_note_rounded,
                                   size: 20,
                                   color: !_showDailyTab
-                                      ? AppColors.primaryBlue
+                                      ? activeTabFg
                                       : Colors.white,
                                 ),
                                 const SizedBox(width: 6),
@@ -307,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: !_showDailyTab
-                                        ? AppColors.primaryBlue
+                                        ? activeTabFg
                                         : Colors.white,
                                   ),
                                 ),
@@ -331,9 +338,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       FilterChip(
                         label: const Text('Todos'),
                         selected: _selectedFilter == null,
-                        selectedColor: AppColors.lightSky,
-                        checkmarkColor: AppColors.primaryBlue,
-                        backgroundColor: Colors.white.withValues(alpha: 0.9),
+                        selectedColor: isDark
+                            ? AppColors.skyBlue.withValues(alpha: 0.25)
+                            : AppColors.lightSky,
+                        checkmarkColor: activeTabFg,
+                        backgroundColor: isDark
+                            ? AppColors.darkCard
+                            : Colors.white.withValues(alpha: 0.9),
                         onSelected: (_) =>
                             setState(() => _selectedFilter = null),
                       ),
@@ -344,11 +355,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: FilterChip(
                             label: Text(cat.label),
                             selected: _selectedFilter == cat,
-                            selectedColor: AppColors.lightSky,
-                            checkmarkColor: AppColors.primaryBlue,
-                            backgroundColor: Colors.white.withValues(
-                              alpha: 0.9,
-                            ),
+                            selectedColor: isDark
+                                ? AppColors.skyBlue.withValues(alpha: 0.25)
+                                : AppColors.lightSky,
+                            checkmarkColor: activeTabFg,
+                            backgroundColor: isDark
+                                ? AppColors.darkCard
+                                : Colors.white.withValues(alpha: 0.9),
                             onSelected: (_) =>
                                 setState(() => _selectedFilter = cat),
                           ),
@@ -415,7 +428,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(24),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.94),
+                              color: isDark
+                                  ? AppColors.darkCard.withValues(alpha: 0.95)
+                                  : Colors.white.withValues(alpha: 0.94),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Column(
@@ -434,10 +449,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ? 'Sin rutinas diarias todavía'
                                       : 'Sin recordatorios puntuales todavía',
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryBlue,
+                                    color: activeTabFg,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -446,8 +461,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ? 'Toca "+ Nueva Rutina" para agregar avisos de todos los días como insulina, remedios o tomar agua.'
                                       : 'Toca "+ Nuevo Puntual" para agendar una hora médica, un pago o un evento.',
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Color(0xFF475569),
+                                  style: TextStyle(
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF475569),
                                   ),
                                 ),
                               ],
