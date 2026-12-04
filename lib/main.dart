@@ -10,10 +10,18 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  await NotificationService().init();
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint('Error inicializando Firebase: $e');
+  }
   await FontSizeService().init();
   runApp(const ATiempoApp());
+
+  // Inicializar notificaciones después de levantar la interfaz
+  NotificationService().init().catchError((e) {
+    debugPrint('Error inicializando notificaciones: $e');
+  });
 }
 
 class ATiempoApp extends StatelessWidget {

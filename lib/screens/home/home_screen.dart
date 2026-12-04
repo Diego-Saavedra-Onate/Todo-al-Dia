@@ -9,6 +9,7 @@ import 'package:atiempo/screens/reminders/add_reminder_screen.dart';
 import 'package:atiempo/services/auth_service.dart';
 import 'package:atiempo/services/firestore_service.dart';
 import 'package:atiempo/widgets/reminder_card.dart';
+import 'package:atiempo/services/notification_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
