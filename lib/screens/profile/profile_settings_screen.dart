@@ -10,6 +10,7 @@ import 'package:atiempo/services/firestore_service.dart';
 import 'package:atiempo/services/storage_service.dart';
 import 'package:atiempo/services/font_size_service.dart';
 import 'package:atiempo/services/theme_service.dart';
+import 'package:atiempo/services/update_service.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
   const ProfileSettingsScreen({super.key});
@@ -22,6 +23,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   final AuthService _authService = AuthService();
   final FirestoreService _firestoreService = FirestoreService();
   final StorageService _storageService = StorageService();
+  final UpdateService _updateService = UpdateService();
   final ImagePicker _picker = ImagePicker();
 
   final _nameController = TextEditingController();
@@ -29,7 +31,22 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   final _passwordController = TextEditingController();
 
   bool _isLoading = false;
+  bool _checkingUpdate = false;
   bool _initializedFields = false;
+  String _installedVersion = 'Cargando...';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInstalledVersion();
+  }
+
+  Future<void> _loadInstalledVersion() async {
+    final label = await _updateService.getInstalledVersionLabel();
+    if (mounted) {
+      setState(() => _installedVersion = label);
+    }
+  }
 
   ImageProvider? _buildAvatarProvider(String? photoUrl) {
     if (photoUrl == null || photoUrl.isEmpty) return null;
@@ -51,6 +68,74 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  Future<void> _handleCheckUpdates() async {
+    setState(() => _checkingUpdate = true);
+    try {
+      final info = await _updateService.checkForUpdates();
+      if (!mounted) return;
+
+      if (!info.hasUpdate) {
+        _showSnack('Ya tienes la última versión (${info.currentVersion}).');
+        return;
+      }
+
+      final download = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Nueva versión v${info.latestVersion} disponible'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Versión instalada: v${info.currentVersion}\nNueva versión: v${info.latestVersion}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Novedades:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(info.releaseNotes),
+              const SizedBox(height: 12),
+              const Text(
+                'Al descargar el archivo, toca "Actualizar" para conservar todos tus recordatorios.',
+                style: TextStyle(fontSize: 13),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Más tarde'),
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.emeraldGreen,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const Icon(Icons.download_rounded),
+              label: const Text('Descargar'),
+            ),
+          ],
+        ),
+      );
+
+      if (download == true) {
+        final opened = await _updateService.launchApkDownload(info.apkUrl);
+        if (!opened) {
+          _showSnack('No se pudo abrir el enlace de descarga.', isError: true);
+        }
+      }
+    } catch (e) {
+      _showSnack('No se pudo verificar actualizaciones: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
   }
 
   Future<void> _pickAndUploadPhoto(ImageSource source) async {
@@ -677,7 +762,79 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 3: Cuenta Google Vinculada
+                        // Sección 3: Actualizaciones de la App
+                        Card(
+                          color: cardColor,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.system_update_rounded,
+                                      color: titleColor,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Actualizaciones de la App',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.bold,
+                                        color: titleColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Versión instalada: $_installedVersion',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: subtitleColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: (_isLoading || _checkingUpdate)
+                                      ? null
+                                      : _handleCheckUpdates,
+                                  icon: _checkingUpdate
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.refresh_rounded),
+                                  label: Text(
+                                    _checkingUpdate
+                                        ? 'Buscando...'
+                                        : 'Buscar actualizaciones',
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(
+                                      double.infinity,
+                                      48,
+                                    ),
+                                    foregroundColor: titleColor,
+                                    side: const BorderSide(
+                                      color: AppColors.emeraldGreen,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Sección 4: Cuenta Google Vinculada
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -767,7 +924,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 4: Correo y Contraseña
+                        // Sección 5: Correo y Contraseña
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -850,7 +1007,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 5: Eliminar cuenta
+                        // Sección 6: Eliminar cuenta
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
