@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:atiempo/models/reminder_model.dart';
+import 'package:atiempo/services/sound_service.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -69,9 +70,16 @@ class NotificationService {
   }
 
   NotificationDetails _buildNotificationDetails(bool esInsistente) {
+    final soundSvc = SoundService();
+    final int ver = soundSvc.channelVersion;
+    final AndroidNotificationSound? customSound =
+        (soundSvc.soundType != 'default' && soundSvc.soundUri.isNotEmpty)
+        ? UriAndroidNotificationSound(soundSvc.soundUri)
+        : null;
+
     if (esInsistente) {
       final insistentAndroidDetails = AndroidNotificationDetails(
-        'atiempo_alarmas_v2',
+        'atiempo_alarmas_v2_s$ver',
         'Alarmas Importantes TodoAlDia',
         channelDescription:
             'Avisos insistentes tipo alarma para medicamentos y citas médicas',
@@ -80,6 +88,7 @@ class NotificationService {
         category: AndroidNotificationCategory.alarm,
         audioAttributesUsage: AudioAttributesUsage.alarm,
         playSound: true,
+        sound: customSound,
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 800, 400, 800, 400, 1000]),
         additionalFlags: Int32List.fromList([4]),
@@ -89,17 +98,18 @@ class NotificationService {
       return NotificationDetails(android: insistentAndroidDetails);
     }
 
-    const normalAndroidDetails = AndroidNotificationDetails(
-      'atiempo_recordatorios_v2',
+    final normalAndroidDetails = AndroidNotificationDetails(
+      'atiempo_recordatorios_v2_s$ver',
       'Recordatorios TodoAlDia',
       channelDescription:
           'Avisos de rutinas diarias, citas médicas, pagos y eventos',
       importance: Importance.max,
       priority: Priority.max,
       playSound: true,
+      sound: customSound,
       enableVibration: true,
     );
-    return const NotificationDetails(android: normalAndroidDetails);
+    return NotificationDetails(android: normalAndroidDetails);
   }
 
   /// Verifica permisos reales en Android y dispara un aviso inmediato

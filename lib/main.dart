@@ -4,6 +4,7 @@ import 'package:atiempo/screens/home/home_screen.dart';
 import 'package:atiempo/services/auth_service.dart';
 import 'package:atiempo/services/font_size_service.dart';
 import 'package:atiempo/services/notification_service.dart';
+import 'package:atiempo/services/sound_service.dart';
 import 'package:atiempo/services/theme_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ void main() async {
   }
   await FontSizeService().init();
   await ThemeService().init();
+  await SoundService().init();
   try {
     await NotificationService().init();
   } catch (e) {
