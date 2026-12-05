@@ -18,12 +18,12 @@ void main() async {
   }
   await FontSizeService().init();
   await ThemeService().init();
-  runApp(const ATiempoApp());
-
-  // Inicializar notificaciones después de levantar la interfaz
-  NotificationService().init().catchError((e) {
+  try {
+    await NotificationService().init();
+  } catch (e) {
     debugPrint('Error inicializando notificaciones: $e');
-  });
+  }
+  runApp(const ATiempoApp());
 }
 
 class ATiempoApp extends StatelessWidget {

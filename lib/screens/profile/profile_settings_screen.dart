@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:atiempo/services/notification_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -135,6 +136,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       _showSnack('No se pudo verificar actualizaciones: $e', isError: true);
     } finally {
       if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
+
+  Future<void> _testAlert({required bool insistent}) async {
+    try {
+      final status = await NotificationService().testNotificationNow(
+        insistent: insistent,
+      );
+      _showSnack(status);
+    } catch (e) {
+      _showSnack('Error de notificación: $e', isError: true);
     }
   }
 
@@ -762,7 +774,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 3: Actualizaciones de la App
+                        // Sección 3: Actualizaciones de la App y Diagnóstico de Alertas
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -827,6 +839,51 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                       color: AppColors.emeraldGreen,
                                     ),
                                   ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: _isLoading
+                                            ? null
+                                            : () =>
+                                                  _testAlert(insistent: false),
+                                        icon: const Icon(
+                                          Icons.notifications_active_outlined,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Probar aviso'),
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(0, 44),
+                                          foregroundColor: titleColor,
+                                          side: const BorderSide(
+                                            color: AppColors.skyBlue,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: _isLoading
+                                            ? null
+                                            : () => _testAlert(insistent: true),
+                                        icon: const Icon(
+                                          Icons.alarm_on_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Probar alarma'),
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(0, 44),
+                                          foregroundColor: titleColor,
+                                          side: const BorderSide(
+                                            color: AppColors.skyBlue,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
