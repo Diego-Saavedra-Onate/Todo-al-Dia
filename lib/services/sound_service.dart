@@ -1,8 +1,6 @@
 import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SoundService {
@@ -84,44 +82,22 @@ class SoundService {
     }
   }
 
-  /// Permite adjuntar un archivo de audio descargado (MP3, OGG, WAV, M4A)
+  /// Abre el selector nativo de Android para adjuntar un archivo de audio descargado
   Future<bool> pickCustomAudioFile() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.audio,
-      allowMultiple: false,
-    );
-    if (result == null || result.files.isEmpty) return false;
+    try {
+      final Map<dynamic, dynamic>? res = await _channel.invokeMethod(
+        'pickAudioFile',
+      );
+      if (res == null || res['uri'] == null) return false;
 
-    final picked = result.files.single;
-    if (picked.path == null) return false;
-
-    final appDir = await getApplicationDocumentsDirectory();
-    final tonesDir = Directory('${appDir.path}/custom_tones');
-    if (!tonesDir.existsSync()) {
-      tonesDir.createSync(recursive: true);
+      final uri = res['uri'].toString();
+      final title = (res['title'] ?? 'Audio personalizado').toString();
+      await _saveSelection(type: 'file', uri: uri, name: title);
+      return true;
+    } on PlatformException catch (e) {
+      debugPrint('Error seleccionando archivo de audio: $e');
+      rethrow;
     }
-
-    // Limpiar tonos anteriores copiados para no acumular espacio
-    for (final entity in tonesDir.listSync()) {
-      if (entity is File) {
-        try {
-          entity.deleteSync();
-        } catch (_) {}
-      }
-    }
-
-    final safeName = picked.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-    final destFile = File(
-      '${tonesDir.path}/${DateTime.now().millisecondsSinceEpoch}_$safeName',
-    );
-    await File(picked.path!).copy(destFile.path);
-
-    await _saveSelection(
-      type: 'file',
-      uri: Uri.file(destFile.path).toString(),
-      name: picked.name,
-    );
-    return true;
   }
 
   Future<void> resetToDefault() async {
