@@ -4,9 +4,14 @@ import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
@@ -20,6 +25,11 @@ class MainActivity : FlutterActivity() {
     private val RINGTONE_REQUEST_CODE = 4091
     private val AUDIO_FILE_REQUEST_CODE = 4092
     private var pendingResult: MethodChannel.Result? = null
+
+    private var alarmPlayer: MediaPlayer? = null
+    private var previousAlarmVolume: Int = -1
+    private val stopHandler = Handler(Looper.getMainLooper())
+    private val stopRunnable = Runnable { stopLoudAlarmInternal() }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -46,6 +56,18 @@ class MainActivity : FlutterActivity() {
                             startActivity(fallback)
                             result.success(false)
                         }
+                    }
+
+                    "playLoudAlarm" -> {
+                        val uriStr = call.argument<String>("uri")
+                        val durationMs = call.argument<Int>("durationMs") ?: 15000
+                        playLoudAlarmInternal(uriStr, durationMs.toLong())
+                        result.success(true)
+                    }
+
+                    "stopLoudAlarm" -> {
+                        stopLoudAlarmInternal()
+                        result.success(true)
                     }
 
                     "pickSystemRingtone" -> {
@@ -87,6 +109,68 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun playLoudAlarmInternal(uriStr: String?, durationMs: Long) {
+        stopLoudAlarmInternal()
+        try {
+            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            previousAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, 0)
+
+            val targetUri: Uri = if (!uriStr.isNullOrEmpty()) {
+                Uri.parse(uriStr)
+            } else {
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            }
+
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
+            alarmPlayer = MediaPlayer().apply {
+                setAudioAttributes(attrs)
+                setDataSource(applicationContext, targetUri)
+                isLooping = true
+                setVolume(1.0f, 1.0f)
+                prepare()
+                start()
+            }
+
+            stopHandler.postDelayed(stopRunnable, durationMs)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun stopLoudAlarmInternal() {
+        stopHandler.removeCallbacks(stopRunnable)
+        try {
+            alarmPlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        } catch (_: Exception) {
+        } finally {
+            alarmPlayer = null
+        }
+
+        if (previousAlarmVolume >= 0) {
+            try {
+                val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, previousAlarmVolume, 0)
+            } catch (_: Exception) {
+            }
+            previousAlarmVolume = -1
+        }
+    }
+
+    override fun onDestroy() {
+        stopLoudAlarmInternal()
+        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")

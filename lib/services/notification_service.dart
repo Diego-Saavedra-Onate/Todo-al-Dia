@@ -77,7 +77,26 @@ class NotificationService {
     }
   }
 
+  Future<void> triggerMaxVolumeAlarm({int durationMs = 15000}) async {
+    try {
+      final soundSvc = SoundService();
+      await _platformChannel.invokeMethod('playLoudAlarm', {
+        'uri': soundSvc.soundType != 'default' ? soundSvc.soundUri : '',
+        'durationMs': durationMs,
+      });
+    } catch (e) {
+      debugPrint('Error reproduciendo alarma de alto volumen: $e');
+    }
+  }
+
+  Future<void> stopMaxVolumeAlarm() async {
+    try {
+      await _platformChannel.invokeMethod('stopLoudAlarm');
+    } catch (_) {}
+  }
+
   Future<void> _onNotificationTap(NotificationResponse response) async {
+    await stopMaxVolumeAlarm();
     final reminderId = response.payload;
     if (reminderId == null || reminderId.isEmpty) return;
     await cancelInsistentRepetitions(reminderId);
@@ -102,7 +121,7 @@ class NotificationService {
 
     if (esInsistente) {
       final insistentAndroidDetails = AndroidNotificationDetails(
-        'atiempo_alarmas_v3_s$ver',
+        'atiempo_alarmas_v4_s$ver',
         'Alarmas Importantes TodoAlDia',
         channelDescription:
             'Avisos insistentes tipo alarma para medicamentos y citas médicas',
@@ -123,7 +142,7 @@ class NotificationService {
     }
 
     final normalAndroidDetails = AndroidNotificationDetails(
-      'atiempo_recordatorios_v3_s$ver',
+      'atiempo_recordatorios_v4_s$ver',
       'Recordatorios TodoAlDia',
       channelDescription:
           'Avisos de rutinas diarias, citas médicas, pagos y eventos',
@@ -152,13 +171,17 @@ class NotificationService {
         await androidImpl?.canScheduleExactNotifications() ?? false;
     final dndEnabled = await isDndBypassAllowed();
 
+    if (insistent) {
+      await triggerMaxVolumeAlarm(durationMs: 15000);
+    }
+
     await _plugin.show(
       id: insistent ? 999991 : 999992,
       title: insistent
-          ? '🚨 Prueba de Alarma (15s)'
+          ? '🚨 Prueba de Alarma (Volumen Máximo)'
           : '🔔 Prueba de Notificación',
       body: insistent
-          ? 'Sonando como alarma durante 15 segundos.'
+          ? 'Sonando al 100% de volumen durante 15 segundos.'
           : 'Notificación normal funcionando correctamente.',
       notificationDetails: _buildNotificationDetails(insistent),
     );
