@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -10,6 +11,10 @@ class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
   NotificationService._internal();
+
+  static const MethodChannel _platformChannel = MethodChannel(
+    'atiempo/ringtone_picker',
+  );
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -53,13 +58,31 @@ class NotificationService {
     _initialized = true;
   }
 
+  Future<bool> isDndBypassAllowed() async {
+    try {
+      final bool? granted = await _platformChannel.invokeMethod(
+        'isDndAccessGranted',
+      );
+      return granted ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> openDndSettings() async {
+    try {
+      await _platformChannel.invokeMethod('openDndSettings');
+    } catch (e) {
+      debugPrint('Error abriendo ajustes de No Molestar: $e');
+    }
+  }
+
   Future<void> _onNotificationTap(NotificationResponse response) async {
     final reminderId = response.payload;
     if (reminderId == null || reminderId.isEmpty) return;
     await cancelInsistentRepetitions(reminderId);
   }
 
-  /// Hash determinista FNV-1a de 32 bits (estable en compilaciones release)
   int _notificationIdFromString(String key) {
     int hash = 0x811c9dc5;
     for (int i = 0; i < key.length; i++) {
@@ -79,7 +102,7 @@ class NotificationService {
 
     if (esInsistente) {
       final insistentAndroidDetails = AndroidNotificationDetails(
-        'atiempo_alarmas_v2_s$ver',
+        'atiempo_alarmas_v3_s$ver',
         'Alarmas Importantes TodoAlDia',
         channelDescription:
             'Avisos insistentes tipo alarma para medicamentos y citas médicas',
@@ -87,6 +110,7 @@ class NotificationService {
         priority: Priority.max,
         category: AndroidNotificationCategory.alarm,
         audioAttributesUsage: AudioAttributesUsage.alarm,
+        channelBypassDnd: true,
         playSound: true,
         sound: customSound,
         enableVibration: true,
@@ -99,12 +123,13 @@ class NotificationService {
     }
 
     final normalAndroidDetails = AndroidNotificationDetails(
-      'atiempo_recordatorios_v2_s$ver',
+      'atiempo_recordatorios_v3_s$ver',
       'Recordatorios TodoAlDia',
       channelDescription:
           'Avisos de rutinas diarias, citas médicas, pagos y eventos',
       importance: Importance.max,
       priority: Priority.max,
+      channelBypassDnd: true,
       playSound: true,
       sound: customSound,
       enableVibration: true,
@@ -112,7 +137,6 @@ class NotificationService {
     return NotificationDetails(android: normalAndroidDetails);
   }
 
-  /// Verifica permisos reales en Android y dispara un aviso inmediato
   Future<String> testNotificationNow({required bool insistent}) async {
     await init();
     final androidImpl = _plugin
@@ -126,6 +150,7 @@ class NotificationService {
     final notifEnabled = await androidImpl?.areNotificationsEnabled() ?? false;
     final exactEnabled =
         await androidImpl?.canScheduleExactNotifications() ?? false;
+    final dndEnabled = await isDndBypassAllowed();
 
     await _plugin.show(
       id: insistent ? 999991 : 999992,
@@ -138,8 +163,7 @@ class NotificationService {
       notificationDetails: _buildNotificationDetails(insistent),
     );
 
-    final pending = await _plugin.pendingNotificationRequests();
-    return 'Notificaciones: ${notifEnabled ? "SÍ" : "NO"} | Alarmas exactas: ${exactEnabled ? "SÍ" : "NO"} | Pendientes: ${pending.length}';
+    return 'Notif: ${notifEnabled ? "SÍ" : "NO"} | Exactas: ${exactEnabled ? "SÍ" : "NO"} | No Molestar: ${dndEnabled ? "SÍ" : "NO"}';
   }
 
   Future<void> scheduleReminderNotification(ReminderModel reminder) async {

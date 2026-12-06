@@ -35,12 +35,14 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   bool _isLoading = false;
   bool _checkingUpdate = false;
   bool _initializedFields = false;
+  bool _dndAllowed = false;
   String _installedVersion = 'Cargando...';
 
   @override
   void initState() {
     super.initState();
     _loadInstalledVersion();
+    _refreshDndStatus();
   }
 
   Future<void> _loadInstalledVersion() async {
@@ -48,6 +50,19 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     if (mounted) {
       setState(() => _installedVersion = label);
     }
+  }
+
+  Future<void> _refreshDndStatus() async {
+    final allowed = await NotificationService().isDndBypassAllowed();
+    if (mounted) {
+      setState(() => _dndAllowed = allowed);
+    }
+  }
+
+  Future<void> _openDndPermissionSettings() async {
+    await NotificationService().openDndSettings();
+    await Future.delayed(const Duration(seconds: 1));
+    await _refreshDndStatus();
   }
 
   ImageProvider? _buildAvatarProvider(String? photoUrl) {
@@ -145,6 +160,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       final status = await NotificationService().testNotificationNow(
         insistent: insistent,
       );
+      await _refreshDndStatus();
       _showSnack(status);
     } catch (e) {
       _showSnack('Error de notificación: $e', isError: true);
@@ -1051,6 +1067,38 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                       ),
                                     ),
                                   ],
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : _openDndPermissionSettings,
+                                  icon: Icon(
+                                    _dndAllowed
+                                        ? Icons.do_not_disturb_on_total_silence
+                                        : Icons.do_not_disturb_off_outlined,
+                                    size: 18,
+                                    color: _dndAllowed
+                                        ? AppColors.emeraldGreen
+                                        : Colors.orange,
+                                  ),
+                                  label: Text(
+                                    _dndAllowed
+                                        ? 'No Molestar: Permitido (Activo)'
+                                        : 'Activar permiso en No Molestar',
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(
+                                      double.infinity,
+                                      44,
+                                    ),
+                                    foregroundColor: titleColor,
+                                    side: BorderSide(
+                                      color: _dndAllowed
+                                          ? AppColors.emeraldGreen
+                                          : Colors.orange,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
