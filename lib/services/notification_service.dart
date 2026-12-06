@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -12,6 +12,7 @@ import 'package:atiempo/services/sound_service.dart';
 
 @pragma('vm:entry-point')
 void notificationTapBackground(NotificationResponse response) async {
+  WidgetsFlutterBinding.ensureInitialized();
   await NotificationService().handleNotificationAction(
     response,
     fromBackground: true,
@@ -45,7 +46,6 @@ class NotificationService {
     _tzInitialized = true;
   }
 
-  /// Inicialización ligera segura tanto en primer plano como en isolate de segundo plano
   Future<void> _ensurePluginReady({bool requestPermissions = false}) async {
     _ensureTimeZones();
     if (!_initialized) {
@@ -202,7 +202,6 @@ class NotificationService {
     NotificationResponse response, {
     bool fromBackground = false,
   }) async {
-    // 1. Inicializar plugin y zonas horarias primero (indispensable en isolate background)
     await _ensurePluginReady(requestPermissions: false);
 
     if (!fromBackground) {
@@ -213,7 +212,7 @@ class NotificationService {
     final String reminderId = (data['id'] ?? '').toString();
     final bool isTest = data['isTest'] == true;
 
-    // 2. Cancelar de inmediato la notificación tocada y todas sus repeticiones
+    // Cancelar de inmediato la notificación tocada (corta el tono FLAG_INSISTENT al instante)
     if (response.id != null) {
       await _plugin.cancel(id: response.id!);
     }
@@ -236,7 +235,6 @@ class NotificationService {
       }
     }
 
-    // 3. Ejecutar la acción seleccionada
     if (response.actionId == actionSnooze10) {
       await _scheduleSnooze10(
         reminderId: reminderId,
@@ -363,7 +361,7 @@ class NotificationService {
 
     if (esInsistente) {
       final insistentAndroidDetails = AndroidNotificationDetails(
-        'atiempo_alarmas_v6_s$ver',
+        'atiempo_alarmas_v7_s$ver',
         'Alarmas Importantes TodoAlDia',
         channelDescription:
             'Avisos insistentes tipo alarma para medicamentos y citas médicas',
@@ -385,7 +383,7 @@ class NotificationService {
     }
 
     final normalAndroidDetails = AndroidNotificationDetails(
-      'atiempo_recordatorios_v6_s$ver',
+      'atiempo_recordatorios_v7_s$ver',
       'Recordatorios TodoAlDia',
       channelDescription:
           'Avisos de rutinas diarias, citas médicas, pagos y eventos',
