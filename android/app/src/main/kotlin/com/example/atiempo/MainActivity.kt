@@ -2,6 +2,7 @@ package com.example.atiempo
 
 import android.app.Activity
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -44,6 +45,32 @@ class MainActivity : FlutterActivity() {
                     "openDndSettings" -> {
                         try {
                             val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.fromParts("package", packageName, null)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(fallback)
+                            result.success(false)
+                        }
+                    }
+
+                    "isNotificationListenerGranted" -> {
+                        val cn = ComponentName(this, AlarmBoostListenerService::class.java)
+                        val flat = Settings.Secure.getString(
+                            contentResolver,
+                            "enabled_notification_listeners"
+                        ) ?: ""
+                        result.success(flat.contains(cn.flattenToString()))
+                    }
+
+                    "openNotificationListenerSettings" -> {
+                        try {
+                            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             }
                             startActivity(intent)

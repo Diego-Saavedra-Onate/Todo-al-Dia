@@ -36,6 +36,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   bool _checkingUpdate = false;
   bool _initializedFields = false;
   bool _dndAllowed = false;
+  bool _bgBoostAllowed = false;
   String _installedVersion = 'Cargando...';
 
   @override
@@ -54,13 +55,24 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Future<void> _refreshDndStatus() async {
     final allowed = await NotificationService().isDndBypassAllowed();
+    final bgBoost = await NotificationService()
+        .isBackgroundVolumeBoostAllowed();
     if (mounted) {
-      setState(() => _dndAllowed = allowed);
+      setState(() {
+        _dndAllowed = allowed;
+        _bgBoostAllowed = bgBoost;
+      });
     }
   }
 
   Future<void> _openDndPermissionSettings() async {
     await NotificationService().openDndSettings();
+    await Future.delayed(const Duration(seconds: 1));
+    await _refreshDndStatus();
+  }
+
+  Future<void> _openBackgroundBoostSettings() async {
+    await NotificationService().openBackgroundVolumeBoostSettings();
     await Future.delayed(const Duration(seconds: 1));
     await _refreshDndStatus();
   }
@@ -1095,6 +1107,38 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                     foregroundColor: titleColor,
                                     side: BorderSide(
                                       color: _dndAllowed
+                                          ? AppColors.emeraldGreen
+                                          : Colors.orange,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                OutlinedButton.icon(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : _openBackgroundBoostSettings,
+                                  icon: Icon(
+                                    _bgBoostAllowed
+                                        ? Icons.volume_up_rounded
+                                        : Icons.volume_mute_outlined,
+                                    size: 18,
+                                    color: _bgBoostAllowed
+                                        ? AppColors.emeraldGreen
+                                        : Colors.orange,
+                                  ),
+                                  label: Text(
+                                    _bgBoostAllowed
+                                        ? 'Volumen máximo (app cerrada): Activo'
+                                        : 'Activar volumen 100% con app cerrada',
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(
+                                      double.infinity,
+                                      44,
+                                    ),
+                                    foregroundColor: titleColor,
+                                    side: BorderSide(
+                                      color: _bgBoostAllowed
                                           ? AppColors.emeraldGreen
                                           : Colors.orange,
                                     ),

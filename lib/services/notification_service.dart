@@ -69,6 +69,25 @@ class NotificationService {
     }
   }
 
+  Future<bool> isBackgroundVolumeBoostAllowed() async {
+    try {
+      final bool? granted = await _platformChannel.invokeMethod(
+        'isNotificationListenerGranted',
+      );
+      return granted ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> openBackgroundVolumeBoostSettings() async {
+    try {
+      await _platformChannel.invokeMethod('openNotificationListenerSettings');
+    } catch (e) {
+      debugPrint('Error abriendo acceso a notificaciones en 2do plano: $e');
+    }
+  }
+
   Future<void> openDndSettings() async {
     try {
       await _platformChannel.invokeMethod('openDndSettings');
