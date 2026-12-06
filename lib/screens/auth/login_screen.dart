@@ -23,10 +23,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _showError(String msg) {
     if (!mounted) return;
+    final palette = AppColors.palette;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: const Color(0xFF0F4C81),
+        backgroundColor: palette.primary,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -80,11 +81,19 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = AppColors.palette;
+    final cardBg = isDark ? AppColors.darkCard : Colors.white;
+    final titleColor = isDark ? Colors.white : palette.primary;
+    final iconColor = isDark ? palette.darkPrimary : palette.secondary;
+
     return Scaffold(
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(gradient: AppColors.fullScreenGradient),
+        decoration: BoxDecoration(
+          gradient: isDark ? palette.darkGradient : palette.lightGradient,
+        ),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -92,7 +101,6 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Logo y Título TodoAlDia
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
@@ -128,17 +136,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       color: Colors.white.withValues(alpha: 0.9),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 26),
 
-                  // Tarjeta blanca del formulario
                   Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: cardBg,
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
+                          color: Colors.black.withValues(alpha: 0.18),
                           blurRadius: 20,
                           offset: const Offset(0, 10),
                         ),
@@ -152,10 +159,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           Text(
                             _isLogin ? 'Iniciar Sesión' : 'Crear Cuenta',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.primaryBlue,
+                              color: titleColor,
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -165,9 +172,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               textCapitalization: TextCapitalization.words,
                               decoration: InputDecoration(
                                 labelText: 'Tu nombre',
-                                prefixIcon: const Icon(
+                                prefixIcon: Icon(
                                   Icons.person_outline_rounded,
-                                  color: AppColors.royalBlue,
+                                  color: iconColor,
                                 ),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -185,9 +192,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             keyboardType: TextInputType.emailAddress,
                             decoration: InputDecoration(
                               labelText: 'Correo electrónico',
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 Icons.email_outlined,
-                                color: AppColors.royalBlue,
+                                color: iconColor,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -203,16 +210,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(
                               labelText: 'Contraseña',
-                              prefixIcon: const Icon(
+                              prefixIcon: Icon(
                                 Icons.lock_outline_rounded,
-                                color: AppColors.royalBlue,
+                                color: iconColor,
                               ),
                               suffixIcon: IconButton(
                                 icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  color: AppColors.royalBlue,
+                                  color: iconColor,
                                 ),
                                 onPressed: () => setState(
                                   () => _obscurePassword = !_obscurePassword,
@@ -230,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ElevatedButton(
                             onPressed: _isLoading ? null : _submitEmailAuth,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primaryBlue,
+                              backgroundColor: palette.primary,
                               foregroundColor: Colors.white,
                               minimumSize: const Size(double.infinity, 52),
                               shape: RoundedRectangleBorder(
@@ -267,7 +274,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   'O continúa con',
                                   style: TextStyle(
                                     fontSize: 13.5,
-                                    color: Colors.grey.shade600,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : Colors.grey.shade600,
                                   ),
                                 ),
                               ),
@@ -276,29 +285,30 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 18),
 
-                          // Botón único de Google
                           OutlinedButton.icon(
                             onPressed: _isLoading ? null : _submitGoogleAuth,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.g_mobiledata_rounded,
                               size: 32,
-                              color: AppColors.emeraldGreen,
+                              color: palette.accent,
                             ),
-                            label: const Text(
+                            label: Text(
                               'Continuar con Google',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.primaryBlue,
+                                color: titleColor,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size(double.infinity, 52),
-                              side: const BorderSide(
-                                color: AppColors.skyBlue,
+                              side: BorderSide(
+                                color: palette.secondary,
                                 width: 1.4,
                               ),
-                              backgroundColor: AppColors.softMintBg,
+                              backgroundColor: isDark
+                                  ? AppColors.darkSurface
+                                  : palette.softBg,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -308,23 +318,30 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
-                  // Cambio entre Login y Registro sobre el degradado
                   TextButton(
                     onPressed: _isLoading
                         ? null
                         : () => setState(() => _isLogin = !_isLogin),
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
                     child: Text(
                       _isLogin
                           ? '¿No tienes cuenta? Regístrate aquí'
                           : '¿Ya tienes cuenta? Inicia sesión',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 15.5,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        decoration: TextDecoration.underline,
-                        decorationColor: Colors.white,
                       ),
                     ),
                   ),

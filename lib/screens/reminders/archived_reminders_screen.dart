@@ -20,6 +20,7 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
   ReminderCategory? _selectedFilter;
 
   Future<void> _confirmDelete(ReminderModel reminder) async {
+    final palette = AppColors.palette;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -34,7 +35,7 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryBlue,
+              backgroundColor: palette.primary,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
@@ -51,8 +52,9 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = AppColors.palette;
     final archiveCutoff = DateTime.now().subtract(const Duration(days: 15));
-    final accentColor = isDark ? AppColors.skyBlue : AppColors.primaryBlue;
+    final accentColor = isDark ? palette.darkPrimary : palette.primary;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -69,9 +71,7 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
         width: double.infinity,
         height: double.infinity,
         decoration: BoxDecoration(
-          gradient: isDark
-              ? AppColors.darkFullScreenGradient
-              : AppColors.fullScreenGradient,
+          gradient: isDark ? palette.darkGradient : palette.lightGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -96,9 +96,10 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
                         filled: true,
                         fillColor: isDark ? AppColors.darkCard : Colors.white,
                         floatingLabelBehavior: FloatingLabelBehavior.never,
+                        isDense: true,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
-                          vertical: 12,
+                          vertical: 10,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -176,10 +177,12 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.inventory_2_outlined,
                                   size: 60,
-                                  color: AppColors.skyBlue,
+                                  color: isDark
+                                      ? palette.darkPrimary
+                                      : palette.secondary,
                                 ),
                                 const SizedBox(height: 12),
                                 Text(

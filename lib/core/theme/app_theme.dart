@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:atiempo/core/theme/app_colors.dart';
 
 class AppTheme {
-  static ThemeData get lightTheme {
+  static ThemeData buildLightTheme(AppPalette p) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primaryBlue,
-        primary: AppColors.primaryBlue,
-        secondary: AppColors.emeraldGreen,
+        seedColor: p.primary,
+        primary: p.primary,
+        secondary: p.accent,
         brightness: Brightness.light,
       ),
-      scaffoldBackgroundColor: AppColors.softMintBg,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.primaryBlue,
+      scaffoldBackgroundColor: p.softBg,
+      appBarTheme: AppBarTheme(
+        backgroundColor: p.primary,
         foregroundColor: Colors.white,
         elevation: 0,
       ),
@@ -22,25 +22,25 @@ class AppTheme {
         filled: true,
         fillColor: Colors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: Colors.grey.shade300),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: Colors.grey.shade300),
         ),
       ),
     );
   }
 
-  static ThemeData get darkTheme {
+  static ThemeData buildDarkTheme(AppPalette p) {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.skyBlue,
-        primary: AppColors.skyBlue,
-        secondary: AppColors.emeraldGreen,
+        seedColor: p.darkPrimary,
+        primary: p.darkPrimary,
+        secondary: p.accent,
         surface: AppColors.darkCard,
         brightness: Brightness.dark,
       ),
@@ -59,11 +59,11 @@ class AppTheme {
         filled: true,
         fillColor: AppColors.darkCard,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFF334155)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFF334155)),
         ),
       ),

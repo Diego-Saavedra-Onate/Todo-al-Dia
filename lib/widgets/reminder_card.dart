@@ -7,6 +7,7 @@ class ReminderCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback? onToggleAlarm;
+  final VoidCallback? onToggleComplete;
 
   const ReminderCard({
     super.key,
@@ -14,17 +15,20 @@ class ReminderCard extends StatelessWidget {
     required this.onTap,
     required this.onDelete,
     this.onToggleAlarm,
+    this.onToggleComplete,
   });
 
-  Color _categoryColor(bool isDark) {
-    if (reminder.esDiario) return AppColors.tealGreen;
+  Color _categoryColor(bool isDark, AppPalette palette) {
+    if (reminder.esDiario) {
+      return isDark ? palette.darkPrimary : palette.primary;
+    }
     switch (reminder.categoria) {
       case ReminderCategory.citaMedica:
-        return AppColors.emeraldGreen;
+        return palette.accent;
       case ReminderCategory.pago:
-        return AppColors.skyBlue;
+        return isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
       case ReminderCategory.evento:
-        return isDark ? AppColors.skyBlue : AppColors.primaryBlue;
+        return isDark ? palette.darkPrimary : palette.secondary;
     }
   }
 
@@ -54,143 +58,186 @@ class ReminderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = _categoryColor(isDark);
-    final bool isAutoCompleted =
-        !reminder.esDiario && reminder.fechaHora.isBefore(DateTime.now());
+    final palette = AppColors.palette;
+    final color = _categoryColor(isDark, palette);
+
+    final bool isDone = reminder.esDiario
+        ? reminder.ultimaFechaCompletado == ReminderModel.todayKey()
+        : (reminder.completado || reminder.fechaHora.isBefore(DateTime.now()));
 
     final Color cardBg = isDark
-        ? (isAutoCompleted ? AppColors.darkBg : AppColors.darkCard)
-        : (isAutoCompleted ? AppColors.softMintBg : Colors.white);
+        ? (isDone
+              ? AppColors.darkBg.withValues(alpha: 0.75)
+              : AppColors.darkCard)
+        : (isDone ? palette.softBg : Colors.white);
 
     final Color titleColor = isDark
-        ? (isAutoCompleted ? const Color(0xFF64748B) : Colors.white)
-        : (isAutoCompleted ? const Color(0xFF64748B) : const Color(0xFF0F172A));
+        ? (isDone ? const Color(0xFF64748B) : Colors.white)
+        : (isDone ? const Color(0xFF64748B) : const Color(0xFF0F172A));
 
     final Color descColor = isDark
-        ? (isAutoCompleted ? const Color(0xFF475569) : const Color(0xFF94A3B8))
-        : (isAutoCompleted ? const Color(0xFF94A3B8) : const Color(0xFF475569));
+        ? (isDone ? const Color(0xFF475569) : const Color(0xFF94A3B8))
+        : (isDone ? const Color(0xFF94A3B8) : const Color(0xFF475569));
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: isAutoCompleted ? 0 : 2,
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: isDone ? 0 : 2,
       color: cardBg,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: isAutoCompleted
-              ? (isDark ? const Color(0xFF1E293B) : AppColors.lightSky)
+          color: isDone
+              ? (isDark ? const Color(0xFF1E293B) : palette.softTint)
               : color.withValues(alpha: 0.35),
           width: 1.3,
         ),
       ),
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: IntrinsicHeight(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Franja lateral de categoría
               Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isAutoCompleted ? 0.08 : 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  isAutoCompleted
-                      ? Icons.check_circle_rounded
-                      : _categoryIcon(),
-                  color: isAutoCompleted
-                      ? (isDark ? AppColors.skyBlue : AppColors.royalBlue)
-                      : color,
-                  size: 26,
-                ),
+                width: 5,
+                color: isDone ? color.withValues(alpha: 0.3) : color,
               ),
-              const SizedBox(width: 14),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      reminder.titulo,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        decoration: isAutoCompleted
-                            ? TextDecoration.lineThrough
-                            : null,
-                        color: titleColor,
-                      ),
-                    ),
-                    if (reminder.descripcion.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        reminder.descripcion,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          decoration: isAutoCompleted
-                              ? TextDecoration.lineThrough
-                              : null,
-                          color: descColor,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(
-                          reminder.esDiario
-                              ? Icons.alarm_rounded
-                              : Icons.schedule_rounded,
-                          size: 15,
-                          color: isAutoCompleted
-                              ? const Color(0xFF64748B)
-                              : color,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            isAutoCompleted
-                                ? '${_formatDateTime(reminder.fechaHora)} (Pasado)'
-                                : _formatDateTime(reminder.fechaHora),
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: isAutoCompleted
-                                  ? const Color(0xFF64748B)
-                                  : color,
-                            ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
+                  child: Row(
+                    children: [
+                      // Ícono de categoría o botón táctil de completar
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: onToggleComplete,
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isDone
+                                ? palette.accent.withValues(alpha: 0.16)
+                                : color.withValues(alpha: 0.13),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            isDone
+                                ? Icons.check_circle_rounded
+                                : _categoryIcon(),
+                            color: isDone ? palette.accent : color,
+                            size: 25,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (!isAutoCompleted && onToggleAlarm != null)
-                IconButton(
-                  tooltip: reminder.esInsistente
-                      ? 'Desactivar alarma insistente'
-                      : 'Activar alarma insistente',
-                  icon: Icon(
-                    reminder.esInsistente
-                        ? Icons.alarm_on_rounded
-                        : Icons.alarm_off_rounded,
-                    color: reminder.esInsistente
-                        ? AppColors.emeraldGreen
-                        : const Color(0xFF94A3B8),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              reminder.titulo,
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.bold,
+                                decoration: isDone
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                color: titleColor,
+                              ),
+                            ),
+                            if (reminder.descripcion.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                reminder.descripcion,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  decoration: isDone
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                  color: descColor,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                Icon(
+                                  reminder.esDiario
+                                      ? Icons.schedule_rounded
+                                      : Icons.event_available_rounded,
+                                  size: 14,
+                                  color: isDone
+                                      ? const Color(0xFF64748B)
+                                      : color,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    isDone
+                                        ? '${_formatDateTime(reminder.fechaHora)} • Listo'
+                                        : _formatDateTime(reminder.fechaHora),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDone
+                                          ? const Color(0xFF64748B)
+                                          : color,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (onToggleComplete != null)
+                        IconButton(
+                          tooltip: isDone
+                              ? 'Marcar como pendiente'
+                              : 'Marcar como listo',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            isDone
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            color: isDone
+                                ? palette.accent
+                                : const Color(0xFF94A3B8),
+                          ),
+                          onPressed: onToggleComplete,
+                        ),
+                      if (!isDone && onToggleAlarm != null)
+                        IconButton(
+                          tooltip: reminder.esInsistente
+                              ? 'Desactivar alarma insistente'
+                              : 'Activar alarma insistente',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            reminder.esInsistente
+                                ? Icons.alarm_on_rounded
+                                : Icons.alarm_off_rounded,
+                            color: reminder.esInsistente
+                                ? palette.accent
+                                : const Color(0xFF94A3B8),
+                          ),
+                          onPressed: onToggleAlarm,
+                        ),
+                      IconButton(
+                        tooltip: 'Eliminar',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          color: isDark ? palette.darkPrimary : palette.primary,
+                        ),
+                        onPressed: onDelete,
+                      ),
+                    ],
                   ),
-                  onPressed: onToggleAlarm,
                 ),
-              IconButton(
-                tooltip: 'Eliminar',
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  color: isDark ? AppColors.skyBlue : AppColors.royalBlue,
-                ),
-                onPressed: onDelete,
               ),
             ],
           ),

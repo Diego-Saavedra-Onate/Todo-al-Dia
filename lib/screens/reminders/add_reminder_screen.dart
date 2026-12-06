@@ -93,6 +93,13 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     return '$hour:$min hrs';
   }
 
+  void _applyQuickDateTime(DateTime target) {
+    setState(() {
+      _selectedDate = DateTime(target.year, target.month, target.day);
+      _selectedTime = TimeOfDay(hour: target.hour, minute: target.minute);
+    });
+  }
+
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -122,6 +129,8 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final user = _authService.currentUser;
     if (user == null) return;
 
+    final palette = AppColors.palette;
+
     setState(() => _isSaving = true);
     try {
       final now = DateTime.now();
@@ -145,9 +154,9 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
         setState(() => _isSaving = false);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Elige una fecha y hora futura.'),
-            backgroundColor: AppColors.primaryBlue,
+          SnackBar(
+            content: const Text('Elige una fecha y hora futura.'),
+            backgroundColor: palette.primary,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -194,7 +203,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                       ? 'Rutina diaria guardada correctamente.'
                       : 'Recordatorio guardado correctamente.'),
           ),
-          backgroundColor: AppColors.emeraldGreen,
+          backgroundColor: palette.accent,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -204,7 +213,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error al guardar: $e'),
-          backgroundColor: AppColors.primaryBlue,
+          backgroundColor: palette.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -228,289 +237,418 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
         : validOptions.first;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surfaceColor = isDark ? AppColors.darkCard : Colors.white;
-    final sectionTitleColor = isDark ? Colors.white : AppColors.primaryBlue;
-    final iconAccent = isDark ? AppColors.skyBlue : AppColors.royalBlue;
+    final palette = AppColors.palette;
+    final cardBg = isDark ? AppColors.darkCard : Colors.white;
+    final fieldBg = isDark ? AppColors.darkSurface : palette.softBg;
+    final sectionTitleColor = isDark ? Colors.white : palette.primary;
+    final iconAccent = isDark ? palette.darkPrimary : palette.secondary;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBg : AppColors.softMintBg,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: isDark ? AppColors.darkCard : AppColors.primaryBlue,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         foregroundColor: Colors.white,
         title: Text(
           _isEditing
               ? (_esDiario ? 'Editar Rutina Diaria' : 'Editar Recordatorio')
               : (_esDiario ? 'Nueva Rutina Diaria' : 'Nuevo Recordatorio'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Tipo de recordatorio',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: sectionTitleColor,
-                ),
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          gradient: isDark ? palette.darkGradient : palette.lightGradient,
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: Card(
+              color: cardBg,
+              elevation: 4,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
               ),
-              const SizedBox(height: 10),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(
-                    value: false,
-                    label: Text('Puntual (Fecha)'),
-                    icon: Icon(Icons.event_note_rounded),
-                  ),
-                  ButtonSegment(
-                    value: true,
-                    label: Text('Diario (Todos los días)'),
-                    icon: Icon(Icons.repeat_rounded),
-                  ),
-                ],
-                selected: {_esDiario},
-                onSelectionChanged: (set) {
-                  setState(() {
-                    _esDiario = set.first;
-                    _minutosAnticipacion = _esDiario ? 0 : 60;
-                    _esInsistente =
-                        _esDiario ||
-                        _selectedCategory == ReminderCategory.citaMedica;
-                  });
-                },
-              ),
-              const SizedBox(height: 20),
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Tipo de recordatorio',
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.bold,
+                          color: sectionTitleColor,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(
+                            value: false,
+                            label: Text('Puntual (Fecha)'),
+                            icon: Icon(Icons.event_note_rounded),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text('Diario (Todos los días)'),
+                            icon: Icon(Icons.repeat_rounded),
+                          ),
+                        ],
+                        selected: {_esDiario},
+                        onSelectionChanged: (set) {
+                          setState(() {
+                            _esDiario = set.first;
+                            _minutosAnticipacion = _esDiario ? 0 : 60;
+                            _esInsistente =
+                                _esDiario ||
+                                _selectedCategory ==
+                                    ReminderCategory.citaMedica;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 18),
 
-              if (!_esDiario) ...[
-                Text(
-                  'Categoría',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: sectionTitleColor,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SegmentedButton<ReminderCategory>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ReminderCategory.citaMedica,
-                      label: Text('Cita'),
-                      icon: Icon(Icons.medical_services_outlined),
-                    ),
-                    ButtonSegment(
-                      value: ReminderCategory.pago,
-                      label: Text('Pago'),
-                      icon: Icon(Icons.payments_outlined),
-                    ),
-                    ButtonSegment(
-                      value: ReminderCategory.evento,
-                      label: Text('Evento'),
-                      icon: Icon(Icons.event_outlined),
-                    ),
-                  ],
-                  selected: {_selectedCategory},
-                  onSelectionChanged: (set) {
-                    setState(() {
-                      _selectedCategory = set.first;
-                      _esInsistente =
-                          _selectedCategory == ReminderCategory.citaMedica;
-                    });
-                  },
-                ),
-                const SizedBox(height: 20),
-              ],
+                      if (!_esDiario) ...[
+                        Text(
+                          'Categoría',
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.bold,
+                            color: sectionTitleColor,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SegmentedButton<ReminderCategory>(
+                          segments: const [
+                            ButtonSegment(
+                              value: ReminderCategory.citaMedica,
+                              label: Text('Cita'),
+                              icon: Icon(Icons.medical_services_outlined),
+                            ),
+                            ButtonSegment(
+                              value: ReminderCategory.pago,
+                              label: Text('Pago'),
+                              icon: Icon(Icons.payments_outlined),
+                            ),
+                            ButtonSegment(
+                              value: ReminderCategory.evento,
+                              label: Text('Evento'),
+                              icon: Icon(Icons.event_outlined),
+                            ),
+                          ],
+                          selected: {_selectedCategory},
+                          onSelectionChanged: (set) {
+                            setState(() {
+                              _selectedCategory = set.first;
+                              _esInsistente =
+                                  _selectedCategory ==
+                                  ReminderCategory.citaMedica;
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                      ],
 
-              TextFormField(
-                controller: _tituloController,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: surfaceColor,
-                  labelText: _esDiario
-                      ? 'Ej: Tomar Agua / Ducha Previa / etc'
-                      : _selectedCategory == ReminderCategory.citaMedica
-                      ? 'Ej: Dentista / Medico / Psicologa'
-                      : _selectedCategory == ReminderCategory.pago
-                      ? 'Ej: Cuentas / Membresias / Deudas'
-                      : 'Ej: Reunión / Cumpleaños',
-                  prefixIcon: Icon(Icons.title_rounded, color: iconAccent),
-                ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Escribe un título para identificarlo'
-                    : null,
-              ),
-              const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _tituloController,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: fieldBg,
+                          labelText: _esDiario
+                              ? 'Ej: Tomar Agua / Ducha Previa / etc'
+                              : _selectedCategory == ReminderCategory.citaMedica
+                              ? 'Ej: Dentista / Médico / Psicóloga'
+                              : _selectedCategory == ReminderCategory.pago
+                              ? 'Ej: Cuentas / Membresías / Deudas'
+                              : 'Ej: Reunión / Cumpleaños',
+                          prefixIcon: Icon(
+                            Icons.title_rounded,
+                            color: iconAccent,
+                          ),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Escribe un título para identificarlo'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
 
-              TextFormField(
-                controller: _descripcionController,
-                maxLines: 2,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: surfaceColor,
-                  labelText: _esDiario
-                      ? 'Indicaciones (Remedios, Estudios, Etc)'
-                      : 'Notas adicionales (lugar, monto, doctor...)',
-                  prefixIcon: Icon(Icons.notes_rounded, color: iconAccent),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              Text(
-                _esDiario ? 'Hora diaria del aviso' : 'Fecha y Hora',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: sectionTitleColor,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  if (!_esDiario) ...[
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _pickDate,
-                        icon: const Icon(Icons.calendar_today_rounded),
-                        label: Text(_formatDate(_selectedDate)),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: surfaceColor,
-                          foregroundColor: sectionTitleColor,
-                          minimumSize: const Size(0, 52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      TextFormField(
+                        controller: _descripcionController,
+                        maxLines: 2,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: fieldBg,
+                          labelText: _esDiario
+                              ? 'Indicaciones (Remedios, Estudios, Etc)'
+                              : 'Notas adicionales (lugar, monto, doctor...)',
+                          prefixIcon: Icon(
+                            Icons.notes_rounded,
+                            color: iconAccent,
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _pickTime,
-                      icon: const Icon(Icons.access_time_rounded),
-                      label: Text(_formatTime(_selectedTime)),
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: surfaceColor,
-                        foregroundColor: sectionTitleColor,
-                        minimumSize: const Size(0, 52),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                      const SizedBox(height: 18),
+
+                      Text(
+                        _esDiario ? 'Hora diaria del aviso' : 'Fecha y Hora',
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.bold,
+                          color: sectionTitleColor,
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              Text(
-                '¿Cuándo quieres que te avise?',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: sectionTitleColor,
-                ),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<int>(
-                initialValue: currentAnticipacion,
-                dropdownColor: surfaceColor,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: surfaceColor,
-                  prefixIcon: Icon(
-                    Icons.notifications_active_outlined,
-                    color: iconAccent,
-                  ),
-                ),
-                items: validOptions
-                    .map(
-                      (min) => DropdownMenuItem<int>(
-                        value: min,
-                        child: Text(_labelAnticipacion(min)),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          if (!_esDiario) ...[
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _pickDate,
+                                icon: Icon(
+                                  Icons.calendar_today_rounded,
+                                  color: iconAccent,
+                                ),
+                                label: Text(_formatDate(_selectedDate)),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: fieldBg,
+                                  foregroundColor: sectionTitleColor,
+                                  minimumSize: const Size(0, 50),
+                                  side: BorderSide(
+                                    color: palette.secondary.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _pickTime,
+                              icon: Icon(
+                                Icons.access_time_rounded,
+                                color: iconAccent,
+                              ),
+                              label: Text(_formatTime(_selectedTime)),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: fieldBg,
+                                foregroundColor: sectionTitleColor,
+                                minimumSize: const Size(0, 50),
+                                side: BorderSide(
+                                  color: palette.secondary.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    )
-                    .toList(),
-                onChanged: (val) {
-                  if (val != null) {
-                    setState(() => _minutosAnticipacion = val);
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
 
-              Container(
-                decoration: BoxDecoration(
-                  color: surfaceColor,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: _esInsistente
-                        ? AppColors.emeraldGreen
-                        : (isDark
-                              ? const Color(0xFF334155)
-                              : Colors.grey.shade300),
-                  ),
-                ),
-                child: SwitchListTile(
-                  value: _esInsistente,
-                  activeThumbColor: AppColors.emeraldGreen,
-                  secondary: Icon(
-                    Icons.alarm_on_rounded,
-                    color: _esInsistente ? AppColors.emeraldGreen : iconAccent,
-                  ),
-                  title: Text(
-                    'Alarma insistente (Importante)',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: sectionTitleColor,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Suena máximo 15s por aviso al 1, 5, 10 y 15 min hasta marcarlo como listo.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: isDark ? const Color(0xFF94A3B8) : null,
-                    ),
-                  ),
-                  onChanged: (val) => setState(() => _esInsistente = val),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              ElevatedButton.icon(
-                onPressed: _isSaving ? null : _saveReminder,
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
+                      if (!_esDiario) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            ActionChip(
+                              avatar: Icon(
+                                Icons.bolt_rounded,
+                                size: 16,
+                                color: palette.accent,
+                              ),
+                              label: const Text(
+                                'En 30 min',
+                                style: TextStyle(fontSize: 12.5),
+                              ),
+                              backgroundColor: fieldBg,
+                              onPressed: () {
+                                _applyQuickDateTime(
+                                  DateTime.now().add(
+                                    const Duration(minutes: 30),
+                                  ),
+                                );
+                                setState(() => _minutosAnticipacion = 0);
+                              },
+                            ),
+                            ActionChip(
+                              avatar: Icon(
+                                Icons.schedule_rounded,
+                                size: 16,
+                                color: iconAccent,
+                              ),
+                              label: const Text(
+                                'En 1 hora',
+                                style: TextStyle(fontSize: 12.5),
+                              ),
+                              backgroundColor: fieldBg,
+                              onPressed: () {
+                                _applyQuickDateTime(
+                                  DateTime.now().add(const Duration(hours: 1)),
+                                );
+                                setState(() => _minutosAnticipacion = 0);
+                              },
+                            ),
+                            ActionChip(
+                              avatar: Icon(
+                                Icons.wb_sunny_outlined,
+                                size: 16,
+                                color: iconAccent,
+                              ),
+                              label: const Text(
+                                'Mañana 09:00',
+                                style: TextStyle(fontSize: 12.5),
+                              ),
+                              backgroundColor: fieldBg,
+                              onPressed: () {
+                                final tomorrow = DateTime.now().add(
+                                  const Duration(days: 1),
+                                );
+                                _applyQuickDateTime(
+                                  DateTime(
+                                    tomorrow.year,
+                                    tomorrow.month,
+                                    tomorrow.day,
+                                    9,
+                                    0,
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ),
-                      )
-                    : const Icon(Icons.check_circle_outline_rounded),
-                label: Text(
-                  _isSaving
-                      ? 'Guardando...'
-                      : (_isEditing
-                            ? 'Guardar Cambios'
-                            : (_esDiario
-                                  ? 'Guardar Rutina Diaria'
-                                  : 'Guardar Recordatorio')),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.emeraldGreen,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 54),
+                      ],
+                      const SizedBox(height: 18),
+
+                      Text(
+                        '¿Cuándo quieres que te avise?',
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.bold,
+                          color: sectionTitleColor,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<int>(
+                        initialValue: currentAnticipacion,
+                        dropdownColor: cardBg,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: fieldBg,
+                          prefixIcon: Icon(
+                            Icons.notifications_active_outlined,
+                            color: iconAccent,
+                          ),
+                        ),
+                        items: validOptions
+                            .map(
+                              (min) => DropdownMenuItem<int>(
+                                value: min,
+                                child: Text(_labelAnticipacion(min)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _minutosAnticipacion = val);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 16),
+
+                      Container(
+                        decoration: BoxDecoration(
+                          color: fieldBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: _esInsistente
+                                ? palette.accent
+                                : (isDark
+                                      ? const Color(0xFF334155)
+                                      : Colors.grey.shade300),
+                            width: _esInsistente ? 1.4 : 1,
+                          ),
+                        ),
+                        child: SwitchListTile(
+                          value: _esInsistente,
+                          activeThumbColor: palette.accent,
+                          secondary: Icon(
+                            Icons.alarm_on_rounded,
+                            color: _esInsistente ? palette.accent : iconAccent,
+                          ),
+                          title: Text(
+                            'Alarma insistente (Importante)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: sectionTitleColor,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Suena máximo 20s por aviso al 1, 5, 10 y 15 min hasta marcarlo como listo.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: isDark ? const Color(0xFF94A3B8) : null,
+                            ),
+                          ),
+                          onChanged: (val) =>
+                              setState(() => _esInsistente = val),
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+
+                      ElevatedButton.icon(
+                        onPressed: _isSaving ? null : _saveReminder,
+                        icon: _isSaving
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2.5,
+                                ),
+                              )
+                            : const Icon(Icons.check_circle_outline_rounded),
+                        label: Text(
+                          _isSaving
+                              ? 'Guardando...'
+                              : (_isEditing
+                                    ? 'Guardar Cambios'
+                                    : (_esDiario
+                                          ? 'Guardar Rutina Diaria'
+                                          : 'Guardar Recordatorio')),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: palette.accent,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 52),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'package:atiempo/core/theme/app_colors.dart';
 import 'package:atiempo/core/theme/app_theme.dart';
 import 'package:atiempo/screens/auth/login_screen.dart';
 import 'package:atiempo/screens/home/home_screen.dart';
@@ -41,41 +42,53 @@ class ATiempoApp extends StatelessWidget {
         return ValueListenableBuilder<ThemeMode>(
           valueListenable: ThemeService().themeModeNotifier,
           builder: (context, themeMode, _) {
-            return MaterialApp(
-              title: 'TodoAlDia',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              themeMode: themeMode,
-              localizationsDelegates: const [
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              supportedLocales: const [Locale('es', 'CL'), Locale('es', 'ES')],
-              builder: (context, child) {
-                final mediaQuery = MediaQuery.of(context);
-                return MediaQuery(
-                  data: mediaQuery.copyWith(
-                    textScaler: TextScaler.linear(fontScale),
+            return ValueListenableBuilder<AppColorPaletteId>(
+              valueListenable: ThemeService().paletteNotifier,
+              builder: (context, paletteId, _) {
+                final palette =
+                    AppColors.palettes[paletteId] ??
+                    AppColors.palettes[AppColorPaletteId.ocean]!;
+
+                return MaterialApp(
+                  title: 'TodoAlDia',
+                  debugShowCheckedModeBanner: false,
+                  theme: AppTheme.buildLightTheme(palette),
+                  darkTheme: AppTheme.buildDarkTheme(palette),
+                  themeMode: themeMode,
+                  localizationsDelegates: const [
+                    GlobalMaterialLocalizations.delegate,
+                    GlobalWidgetsLocalizations.delegate,
+                    GlobalCupertinoLocalizations.delegate,
+                  ],
+                  supportedLocales: const [
+                    Locale('es', 'CL'),
+                    Locale('es', 'ES'),
+                  ],
+                  builder: (context, child) {
+                    final mediaQuery = MediaQuery.of(context);
+                    return MediaQuery(
+                      data: mediaQuery.copyWith(
+                        textScaler: TextScaler.linear(fontScale),
+                      ),
+                      child: child!,
+                    );
+                  },
+                  home: StreamBuilder(
+                    stream: authService.authStateChanges,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Scaffold(
+                          body: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+                      if (snapshot.hasData) {
+                        return const HomeScreen();
+                      }
+                      return const LoginScreen();
+                    },
                   ),
-                  child: child!,
                 );
               },
-              home: StreamBuilder(
-                stream: authService.authStateChanges,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Scaffold(
-                      body: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  if (snapshot.hasData) {
-                    return const HomeScreen();
-                  }
-                  return const LoginScreen();
-                },
-              ),
             );
           },
         );
