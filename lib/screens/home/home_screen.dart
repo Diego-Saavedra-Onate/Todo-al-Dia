@@ -9,6 +9,7 @@ import 'package:atiempo/screens/reminders/add_reminder_screen.dart';
 import 'package:atiempo/screens/reminders/archived_reminders_screen.dart';
 import 'package:atiempo/services/auth_service.dart';
 import 'package:atiempo/services/firestore_service.dart';
+import 'package:atiempo/services/notification_service.dart';
 import 'package:atiempo/widgets/reminder_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -24,6 +25,221 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _showDailyTab = true; // true = Diarios, false = Puntuales
   ReminderCategory? _selectedFilter; // null = Todas
+
+  // Registro en memoria para reprogramar alarmas locales solo al abrir o ante cambios reales
+  final Map<String, String> _syncedSignatures = {};
+
+  void _syncLocalNotifications(List<ReminderModel> reminders) {
+    final activeIds = <String>{};
+
+    for (final r in reminders) {
+      if (r.id.isEmpty) continue;
+      activeIds.add(r.id);
+
+      final signature =
+          '${r.titulo}|${r.descripcion}|${r.fechaHora.millisecondsSinceEpoch}|${r.esDiario}|${r.esInsistente}|${r.minutosAnticipacion}|${r.completado}';
+
+      if (_syncedSignatures[r.id] != signature) {
+        _syncedSignatures[r.id] = signature;
+        if (!r.esDiario && r.completado) {
+          NotificationService().cancelReminderNotification(r.id);
+        } else {
+          NotificationService().scheduleReminderNotification(r);
+        }
+      }
+    }
+
+    final removedIds = _syncedSignatures.keys
+        .where((id) => !activeIds.contains(id))
+        .toList();
+    for (final id in removedIds) {
+      _syncedSignatures.remove(id);
+      NotificationService().cancelReminderNotification(id);
+    }
+  }
+
+  /// Calcula el próximo recordatorio pendiente más cercano (diario o puntual)
+  ({ReminderModel reminder, DateTime nextOccurrence})? _findNextUpcoming(
+    List<ReminderModel> allReminders,
+  ) {
+    final now = DateTime.now();
+    final todayStr = ReminderModel.todayKey();
+    ({ReminderModel reminder, DateTime nextOccurrence})? closest;
+
+    for (final r in allReminders) {
+      DateTime? candidate;
+
+      if (r.esDiario) {
+        final doneToday = r.ultimaFechaCompletado == todayStr;
+        var todayOcc = DateTime(
+          now.year,
+          now.month,
+          now.day,
+          r.fechaHora.hour,
+          r.fechaHora.minute,
+        );
+        if (!todayOcc.isAfter(now) || doneToday) {
+          todayOcc = todayOcc.add(const Duration(days: 1));
+        }
+        candidate = todayOcc;
+      } else if (!r.completado && r.fechaHora.isAfter(now)) {
+        candidate = r.fechaHora;
+      }
+
+      if (candidate != null) {
+        if (closest == null || candidate.isBefore(closest.nextOccurrence)) {
+          closest = (reminder: r, nextOccurrence: candidate);
+        }
+      }
+    }
+    return closest;
+  }
+
+  String _formatCountdown(DateTime target) {
+    final diff = target.difference(DateTime.now());
+    if (diff.inMinutes < 1) return 'En menos de 1 min';
+    if (diff.inMinutes < 60) return 'En ${diff.inMinutes} min';
+    if (diff.inHours < 24) {
+      final mins = diff.inMinutes % 60;
+      return mins > 0
+          ? 'En ${diff.inHours} h ${mins} min'
+          : 'En ${diff.inHours} h';
+    }
+    final days = diff.inDays;
+    return days == 1 ? 'Mañana' : 'En $days días';
+  }
+
+  String _formatHour(DateTime dt) {
+    final h = dt.hour.toString().padLeft(2, '0');
+    final m = dt.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  Widget _buildNextUpBanner({
+    required ReminderModel reminder,
+    required DateTime nextOccurrence,
+    required bool isDark,
+  }) {
+    final cardBg = isDark ? AppColors.darkCard : Colors.white;
+    final titleColor = isDark ? Colors.white : AppColors.primaryBlue;
+    final subtitleColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: Material(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        elevation: 3,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AddReminderScreen(reminderToEdit: reminder),
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: reminder.esInsistente
+                    ? Colors.amber.shade600
+                    : AppColors.emeraldGreen,
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color:
+                        (reminder.esInsistente
+                                ? Colors.amber
+                                : AppColors.emeraldGreen)
+                            .withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    reminder.esInsistente
+                        ? Icons.alarm_on_rounded
+                        : Icons.upcoming_rounded,
+                    color: reminder.esInsistente
+                        ? Colors.amber.shade700
+                        : AppColors.emeraldGreen,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'PRÓXIMO AVISO',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                              color: reminder.esInsistente
+                                  ? Colors.amber.shade700
+                                  : AppColors.emeraldGreen,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.darkSurface
+                                  : AppColors.softMintBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              _formatCountdown(nextOccurrence),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: titleColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        reminder.titulo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: titleColor,
+                        ),
+                      ),
+                      Text(
+                        '${_formatHour(nextOccurrence)} hrs • ${reminder.esDiario ? "Rutina diaria" : reminder.categoria.label}',
+                        style: TextStyle(fontSize: 13, color: subtitleColor),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: subtitleColor),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   ImageProvider? _buildAvatarProvider(String? photoUrl) {
     if (photoUrl == null || photoUrl.isEmpty) return null;
@@ -240,170 +456,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
 
-              // Selector Principal: Diarios vs Puntuales
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.18),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _showDailyTab = true),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: _showDailyTab
-                                  ? activeTabBg
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.repeat_rounded,
-                                  size: 20,
-                                  color: _showDailyTab
-                                      ? activeTabFg
-                                      : Colors.white,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Diarios',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: _showDailyTab
-                                        ? activeTabFg
-                                        : Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _showDailyTab = false),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            decoration: BoxDecoration(
-                              color: !_showDailyTab
-                                  ? activeTabBg
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.event_note_rounded,
-                                  size: 20,
-                                  color: !_showDailyTab
-                                      ? activeTabFg
-                                      : Colors.white,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Puntuales',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: !_showDailyTab
-                                        ? activeTabFg
-                                        : Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // ComboBox explícito "Filtrar" por Categoría (solo en Puntuales)
-              if (!_showDailyTab)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return DropdownMenu<ReminderCategory?>(
-                        width: constraints.maxWidth,
-                        initialSelection: _selectedFilter,
-                        label: const Text(
-                          'Filtrar',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        leadingIcon: Icon(
-                          Icons.filter_list_rounded,
-                          color: activeTabFg,
-                        ),
-                        textStyle: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? Colors.white
-                              : const Color(0xFF0F172A),
-                        ),
-                        inputDecorationTheme: InputDecorationTheme(
-                          filled: true,
-                          fillColor: isDark ? AppColors.darkCard : Colors.white,
-                          floatingLabelBehavior: FloatingLabelBehavior.never,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        menuStyle: MenuStyle(
-                          backgroundColor: WidgetStatePropertyAll(
-                            isDark ? AppColors.darkCard : Colors.white,
-                          ),
-                          elevation: const WidgetStatePropertyAll(6),
-                          shape: WidgetStatePropertyAll(
-                            RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-                        dropdownMenuEntries: [
-                          const DropdownMenuEntry<ReminderCategory?>(
-                            value: null,
-                            label: 'Filtrar: Todas las categorías',
-                          ),
-                          ...ReminderCategory.values.map(
-                            (cat) => DropdownMenuEntry<ReminderCategory?>(
-                              value: cat,
-                              label: 'Filtrar: ${cat.label}',
-                            ),
-                          ),
-                        ],
-                        onSelected: (val) =>
-                            setState(() => _selectedFilter = val),
-                      );
-                    },
-                  ),
-                )
-              else
-                const SizedBox(height: 8),
-
-              // Lista de Recordatorios en tiempo real + acceso a Archivados
+              // Stream principal de recordatorios: alimenta tarjeta "Próximo aviso" + pestañas
               Expanded(
                 child: StreamBuilder<List<ReminderModel>>(
                   stream: _firestoreService.streamUserReminders(
@@ -430,6 +483,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     }
 
                     final allReminders = snapshot.data ?? [];
+
+                    // Sincroniza alarmas locales automáticamente ante cambios o reinstalación
+                    _syncLocalNotifications(allReminders);
+
+                    final nextUp = _findNextUpcoming(allReminders);
 
                     // Recordatorios puntuales con más de 15 días pasan a Archivados
                     final archivedCount = allReminders
@@ -465,6 +523,195 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     return Column(
                       children: [
+                        // Tarjeta destacada: Próximo recordatorio inmediato
+                        if (nextUp != null)
+                          _buildNextUpBanner(
+                            reminder: nextUp.reminder,
+                            nextOccurrence: nextUp.nextOccurrence,
+                            isDark: isDark,
+                          ),
+
+                        // Selector Principal: Diarios vs Puntuales
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(
+                                alpha: isDark ? 0.12 : 0.18,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () =>
+                                        setState(() => _showDailyTab = true),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _showDailyTab
+                                            ? activeTabBg
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.repeat_rounded,
+                                            size: 20,
+                                            color: _showDailyTab
+                                                ? activeTabFg
+                                                : Colors.white,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Diarios',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                              color: _showDailyTab
+                                                  ? activeTabFg
+                                                  : Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () =>
+                                        setState(() => _showDailyTab = false),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: !_showDailyTab
+                                            ? activeTabBg
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.event_note_rounded,
+                                            size: 20,
+                                            color: !_showDailyTab
+                                                ? activeTabFg
+                                                : Colors.white,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Puntuales',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                              color: !_showDailyTab
+                                                  ? activeTabFg
+                                                  : Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        // ComboBox explícito "Filtrar" por Categoría (solo en Puntuales)
+                        if (!_showDailyTab)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                return DropdownMenu<ReminderCategory?>(
+                                  width: constraints.maxWidth,
+                                  initialSelection: _selectedFilter,
+                                  label: const Text(
+                                    'Filtrar',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  leadingIcon: Icon(
+                                    Icons.filter_list_rounded,
+                                    color: activeTabFg,
+                                  ),
+                                  textStyle: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                  inputDecorationTheme: InputDecorationTheme(
+                                    filled: true,
+                                    fillColor: isDark
+                                        ? AppColors.darkCard
+                                        : Colors.white,
+                                    floatingLabelBehavior:
+                                        FloatingLabelBehavior.never,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                  ),
+                                  menuStyle: MenuStyle(
+                                    backgroundColor: WidgetStatePropertyAll(
+                                      isDark
+                                          ? AppColors.darkCard
+                                          : Colors.white,
+                                    ),
+                                    elevation: const WidgetStatePropertyAll(6),
+                                    shape: WidgetStatePropertyAll(
+                                      RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                    ),
+                                  ),
+                                  dropdownMenuEntries: [
+                                    const DropdownMenuEntry<ReminderCategory?>(
+                                      value: null,
+                                      label: 'Filtrar: Todas las categorías',
+                                    ),
+                                    ...ReminderCategory.values.map(
+                                      (cat) =>
+                                          DropdownMenuEntry<ReminderCategory?>(
+                                            value: cat,
+                                            label: 'Filtrar: ${cat.label}',
+                                          ),
+                                    ),
+                                  ],
+                                  onSelected: (val) =>
+                                      setState(() => _selectedFilter = val),
+                                );
+                              },
+                            ),
+                          )
+                        else
+                          const SizedBox(height: 8),
+
                         if (!_showDailyTab)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
@@ -507,6 +754,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ),
+
                         Expanded(
                           child: visibleReminders.isEmpty
                               ? Center(

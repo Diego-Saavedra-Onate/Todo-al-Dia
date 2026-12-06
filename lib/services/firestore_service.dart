@@ -164,6 +164,25 @@ class FirestoreService {
     }
   }
 
+  // Marcar como completado directamente desde el botón de la notificación
+  Future<void> markReminderCompletedById(String reminderId) async {
+    if (reminderId.isEmpty) return;
+    final docRef = _db.collection('reminders').doc(reminderId);
+    final doc = await docRef.get();
+    if (!doc.exists) return;
+
+    final data = doc.data() ?? {};
+    final bool esDiario = data['esDiario'] == true;
+
+    if (esDiario) {
+      await docRef.update({'ultimaFechaCompletado': ReminderModel.todayKey()});
+      await _notificationService.cancelInsistentRepetitions(reminderId);
+    } else {
+      await docRef.update({'completado': true});
+      await _notificationService.cancelReminderNotification(reminderId);
+    }
+  }
+
   // Eliminar recordatorio y cancelar su alerta
   Future<void> deleteReminder(String reminderId) async {
     await _notificationService.cancelReminderNotification(reminderId);
