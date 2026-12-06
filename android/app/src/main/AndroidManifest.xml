@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
 
     <application
         android:label="TodoAlDia"
@@ -53,15 +54,9 @@
             </intent-filter>
         </receiver>
 
-        <service
-            android:name=".AlarmBoostListenerService"
-            android:label="Refuerzo de Alarma TodoAlDia"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
+        <receiver
+            android:name=".AlarmVolumeReceiver"
+            android:exported="false" />
     </application>
 
     <!-- Required to query activities that can process text, see:

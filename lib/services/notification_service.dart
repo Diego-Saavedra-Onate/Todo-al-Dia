@@ -11,8 +11,8 @@ import 'package:atiempo/models/reminder_model.dart';
 import 'package:atiempo/services/sound_service.dart';
 
 @pragma('vm:entry-point')
-void notificationTapBackground(NotificationResponse response) {
-  NotificationService().handleNotificationAction(response);
+void notificationTapBackground(NotificationResponse response) async {
+  await NotificationService().handleNotificationAction(response);
 }
 
 class NotificationService {
@@ -31,14 +31,20 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _initialized = false;
+  bool _tzInitialized = false;
 
   static const List<int> _insistentRepeatOffsets = [1, 5, 10, 15];
 
-  Future<void> init() async {
-    if (_initialized) return;
-
+  void _ensureTimeZones() {
+    if (_tzInitialized) return;
     tz.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('America/Santiago'));
+    _tzInitialized = true;
+  }
+
+  Future<void> init() async {
+    _ensureTimeZones();
+    if (_initialized) return;
 
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/launcher_icon',
@@ -89,10 +95,10 @@ class NotificationService {
     }
   }
 
-  Future<bool> isBackgroundVolumeBoostAllowed() async {
+  Future<bool> isBatteryOptimizationIgnored() async {
     try {
       final bool? granted = await _platformChannel.invokeMethod(
-        'isNotificationListenerGranted',
+        'isBatteryOptimizationIgnored',
       );
       return granted ?? false;
     } catch (_) {
@@ -100,29 +106,58 @@ class NotificationService {
     }
   }
 
-  Future<void> openBackgroundVolumeBoostSettings() async {
+  Future<void> openBatteryOptimizationSettings() async {
     try {
-      await _platformChannel.invokeMethod('openNotificationListenerSettings');
+      await _platformChannel.invokeMethod('openBatteryOptimizationSettings');
     } catch (e) {
-      debugPrint('Error abriendo acceso a notificaciones en 2do plano: $e');
+      debugPrint('Error abriendo optimización de batería: $e');
     }
   }
 
-  Future<void> triggerMaxVolumeAlarm({int durationMs = 15000}) async {
+  Future<bool> canScheduleExactAlarms() async {
+    await init();
+    final androidImpl = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    return await androidImpl?.canScheduleExactNotifications() ?? false;
+  }
+
+  Future<void> boostVolumeNow({int durationMs = 20000}) async {
     try {
-      final soundSvc = SoundService();
-      await _platformChannel.invokeMethod('playLoudAlarm', {
-        'uri': soundSvc.soundType != 'default' ? soundSvc.soundUri : '',
+      final percent = SoundService().alarmVolumePercent;
+      await _platformChannel.invokeMethod('boostVolumeNow', {
+        'percent': percent,
         'durationMs': durationMs,
       });
-    } catch (e) {
-      debugPrint('Error reproduciendo alarma de alto volumen: $e');
-    }
+    } catch (_) {}
   }
 
-  Future<void> stopMaxVolumeAlarm() async {
+  Future<void> restoreVolumeNow() async {
     try {
-      await _platformChannel.invokeMethod('stopLoudAlarm');
+      await _platformChannel.invokeMethod('restoreVolumeNow');
+    } catch (_) {}
+  }
+
+  Future<void> _scheduleVolumeBoost({
+    required String key,
+    required DateTime triggerAt,
+  }) async {
+    try {
+      final percent = SoundService().alarmVolumePercent;
+      await _platformChannel.invokeMethod('scheduleNativeVolumeBoost', {
+        'triggerAtMillis': triggerAt.millisecondsSinceEpoch,
+        'percent': percent,
+        'requestCode': _notificationIdFromString('vol_$key'),
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _cancelVolumeBoost(String key) async {
+    try {
+      await _platformChannel.invokeMethod('cancelNativeVolumeBoost', {
+        'requestCode': _notificationIdFromString('vol_$key'),
+      });
     } catch (_) {}
   }
 
@@ -132,6 +167,7 @@ class NotificationService {
     required String body,
     required bool insistent,
     required bool isDaily,
+    bool isTest = false,
   }) {
     return jsonEncode({
       'id': id,
@@ -139,6 +175,7 @@ class NotificationService {
       'body': body,
       'insistent': insistent,
       'isDaily': isDaily,
+      'isTest': isTest,
     });
   }
 
@@ -154,9 +191,17 @@ class NotificationService {
   }
 
   Future<void> handleNotificationAction(NotificationResponse response) async {
-    await stopMaxVolumeAlarm();
+    _ensureTimeZones();
+    await restoreVolumeNow();
+
     final data = _decodePayload(response.payload);
     final String reminderId = (data['id'] ?? '').toString();
+    final bool isTest = data['isTest'] == true;
+
+    if (response.id != null) {
+      await _plugin.cancel(id: response.id!);
+    }
+
     if (reminderId.isEmpty) return;
 
     await _plugin.cancel(id: _notificationIdFromString(reminderId));
@@ -169,11 +214,12 @@ class NotificationService {
         body: (data['body'] ?? 'Aviso pospuesto 10 minutos').toString(),
         insistent: data['insistent'] == true,
         isDaily: data['isDaily'] == true,
+        isTest: isTest,
       );
       return;
     }
 
-    if (response.actionId == actionDone) {
+    if (response.actionId == actionDone && !isTest) {
       await _completeReminderInFirestore(
         reminderId: reminderId,
         isDaily: data['isDaily'] == true,
@@ -210,6 +256,7 @@ class NotificationService {
     required String body,
     required bool insistent,
     required bool isDaily,
+    bool isTest = false,
   }) async {
     await init();
     final snoozeTime = tz.TZDateTime.now(
@@ -217,12 +264,14 @@ class NotificationService {
     ).add(const Duration(minutes: 10));
     final details = _buildNotificationDetails(insistent);
 
-    final androidImpl = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    final bool canScheduleExact =
-        await androidImpl?.canScheduleExactNotifications() ?? true;
+    final bool exact = await canScheduleExactAlarms();
+
+    if (insistent) {
+      await _scheduleVolumeBoost(
+        key: '${reminderId}_snooze',
+        triggerAt: snoozeTime,
+      );
+    }
 
     await _plugin.zonedSchedule(
       id: _notificationIdFromString('${reminderId}_snooze'),
@@ -230,7 +279,7 @@ class NotificationService {
       body: body,
       scheduledDate: snoozeTime,
       notificationDetails: details,
-      androidScheduleMode: canScheduleExact
+      androidScheduleMode: exact
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
       payload: _encodePayload(
@@ -239,6 +288,7 @@ class NotificationService {
         body: body,
         insistent: insistent,
         isDaily: isDaily,
+        isTest: isTest,
       ),
     );
   }
@@ -281,7 +331,7 @@ class NotificationService {
 
     if (esInsistente) {
       final insistentAndroidDetails = AndroidNotificationDetails(
-        'atiempo_alarmas_v4_s$ver',
+        'atiempo_alarmas_v5_s$ver',
         'Alarmas Importantes TodoAlDia',
         channelDescription:
             'Avisos insistentes tipo alarma para medicamentos y citas médicas',
@@ -295,7 +345,7 @@ class NotificationService {
         enableVibration: true,
         vibrationPattern: Int64List.fromList([0, 800, 400, 800, 400, 1000]),
         additionalFlags: Int32List.fromList([4]),
-        timeoutAfter: 15000,
+        timeoutAfter: 20000,
         fullScreenIntent: true,
         actions: actions,
       );
@@ -303,7 +353,7 @@ class NotificationService {
     }
 
     final normalAndroidDetails = AndroidNotificationDetails(
-      'atiempo_recordatorios_v4_s$ver',
+      'atiempo_recordatorios_v5_s$ver',
       'Recordatorios TodoAlDia',
       channelDescription:
           'Avisos de rutinas diarias, citas médicas, pagos y eventos',
@@ -333,19 +383,37 @@ class NotificationService {
         await androidImpl?.canScheduleExactNotifications() ?? false;
     final dndEnabled = await isDndBypassAllowed();
 
+    final String testKey = insistent ? 'test_insistent' : 'test_normal';
+    final int testId = _notificationIdFromString(testKey);
+
+    await _plugin.cancel(id: testId);
+    await cancelInsistentRepetitions(testKey);
+
     if (insistent) {
-      await triggerMaxVolumeAlarm(durationMs: 15000);
+      // Sube el volumen físico de alarma sin reproducir un segundo audio paralelo
+      await boostVolumeNow(durationMs: 20000);
     }
 
+    final title = insistent
+        ? '🚨 Prueba de Alarma (${SoundService().alarmVolumePercent}%)'
+        : '🔔 Prueba de Notificación';
+    final body = insistent
+        ? 'Prueba los botones "Marcar listo" o "Posponer 10 min" aquí abajo.'
+        : 'Notificación normal funcionando correctamente.';
+
     await _plugin.show(
-      id: insistent ? 999991 : 999992,
-      title: insistent
-          ? '🚨 Prueba de Alarma (Volumen Máximo)'
-          : '🔔 Prueba de Notificación',
-      body: insistent
-          ? 'Sonando al 100% de volumen durante 15 segundos.'
-          : 'Notificación normal funcionando correctamente.',
+      id: testId,
+      title: title,
+      body: body,
       notificationDetails: _buildNotificationDetails(insistent),
+      payload: _encodePayload(
+        id: testKey,
+        title: title,
+        body: body,
+        insistent: insistent,
+        isDaily: false,
+        isTest: true,
+      ),
     );
 
     return 'Notif: ${notifEnabled ? "SÍ" : "NO"} | Exactas: ${exactEnabled ? "SÍ" : "NO"} | No Molestar: ${dndEnabled ? "SÍ" : "NO"}';
@@ -360,15 +428,9 @@ class NotificationService {
 
     final bool useAlarm = reminder.esInsistente;
     final details = _buildNotificationDetails(useAlarm);
+    final bool exact = await canScheduleExactAlarms();
 
-    final androidImpl = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    final bool canScheduleExact =
-        await androidImpl?.canScheduleExactNotifications() ?? true;
-
-    final AndroidScheduleMode scheduleMode = canScheduleExact
+    final AndroidScheduleMode scheduleMode = exact
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
@@ -401,6 +463,10 @@ class NotificationService {
         isDaily: true,
       );
 
+      if (useAlarm) {
+        await _scheduleVolumeBoost(key: reminder.id, triggerAt: scheduled);
+      }
+
       await _plugin.zonedSchedule(
         id: _notificationIdFromString(reminder.id),
         title: useAlarm ? '🚨 ${reminder.titulo}' : '🔄 ${reminder.titulo}',
@@ -416,6 +482,10 @@ class NotificationService {
         for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
           final offset = _insistentRepeatOffsets[i];
           final repeatDate = scheduled.add(Duration(minutes: offset));
+          await _scheduleVolumeBoost(
+            key: '${reminder.id}_rep_$i',
+            triggerAt: repeatDate,
+          );
           await _plugin.zonedSchedule(
             id: _notificationIdFromString('${reminder.id}_rep_$i'),
             title: '🚨 Recordatorio pendiente: ${reminder.titulo}',
@@ -454,6 +524,10 @@ class NotificationService {
       isDaily: false,
     );
 
+    if (useAlarm) {
+      await _scheduleVolumeBoost(key: reminder.id, triggerAt: tzScheduled);
+    }
+
     await _plugin.zonedSchedule(
       id: _notificationIdFromString(reminder.id),
       title: useAlarm ? '🚨 ${reminder.titulo}' : '⏰ ${reminder.titulo}',
@@ -468,6 +542,10 @@ class NotificationService {
       for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
         final offset = _insistentRepeatOffsets[i];
         final repeatDate = tzScheduled.add(Duration(minutes: offset));
+        await _scheduleVolumeBoost(
+          key: '${reminder.id}_rep_$i',
+          triggerAt: repeatDate,
+        );
         await _plugin.zonedSchedule(
           id: _notificationIdFromString('${reminder.id}_rep_$i'),
           title: '🚨 No olvides: ${reminder.titulo}',
@@ -483,16 +561,19 @@ class NotificationService {
 
   Future<void> cancelInsistentRepetitions(String reminderId) async {
     await _plugin.cancel(id: _notificationIdFromString('${reminderId}_snooze'));
+    await _cancelVolumeBoost('${reminderId}_snooze');
     for (int i = 0; i < _insistentRepeatOffsets.length; i++) {
       await _plugin.cancel(
         id: _notificationIdFromString('${reminderId}_rep_$i'),
       );
+      await _cancelVolumeBoost('${reminderId}_rep_$i');
     }
   }
 
   Future<void> cancelReminderNotification(String reminderId) async {
     await init();
     await _plugin.cancel(id: _notificationIdFromString(reminderId));
+    await _cancelVolumeBoost(reminderId);
     await cancelInsistentRepetitions(reminderId);
   }
 }

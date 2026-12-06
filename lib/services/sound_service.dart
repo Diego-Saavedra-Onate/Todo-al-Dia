@@ -12,15 +12,17 @@ class SoundService {
     'atiempo/ringtone_picker',
   );
 
-  static const String _keyType =
-      'notif_sound_type'; // 'default' | 'system' | 'file'
+  static const String _keyType = 'notif_sound_type';
   static const String _keyUri = 'notif_sound_uri';
   static const String _keyName = 'notif_sound_name';
   static const String _keyChannelVersion = 'notif_channel_version';
+  static const String _keyVolumePercent = 'alarm_volume_percent';
 
   final ValueNotifier<String> soundNameNotifier = ValueNotifier<String>(
     'Tono predeterminado del dispositivo',
   );
+
+  final ValueNotifier<int> alarmVolumePercentNotifier = ValueNotifier<int>(100);
 
   String _soundType = 'default';
   String _soundUri = '';
@@ -29,12 +31,15 @@ class SoundService {
   String get soundType => _soundType;
   String get soundUri => _soundUri;
   int get channelVersion => _channelVersion;
+  int get alarmVolumePercent => alarmVolumePercentNotifier.value;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _soundType = prefs.getString(_keyType) ?? 'default';
     _soundUri = prefs.getString(_keyUri) ?? '';
     _channelVersion = prefs.getInt(_keyChannelVersion) ?? 1;
+    alarmVolumePercentNotifier.value = (prefs.getInt(_keyVolumePercent) ?? 100)
+        .clamp(70, 100);
     soundNameNotifier.value =
         prefs.getString(_keyName) ?? 'Tono predeterminado del dispositivo';
 
@@ -44,6 +49,13 @@ class SoundService {
         await resetToDefault();
       }
     }
+  }
+
+  Future<void> setAlarmVolumePercent(int percent) async {
+    final clamped = percent.clamp(70, 100);
+    alarmVolumePercentNotifier.value = clamped;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_keyVolumePercent, clamped);
   }
 
   Future<void> _saveSelection({
@@ -63,7 +75,6 @@ class SoundService {
     await prefs.setInt(_keyChannelVersion, _channelVersion);
   }
 
-  /// Abre el selector nativo de tonos del sistema Android
   Future<bool> pickSystemRingtone() async {
     try {
       final Map<dynamic, dynamic>? res = await _channel.invokeMethod(
@@ -82,7 +93,6 @@ class SoundService {
     }
   }
 
-  /// Abre el selector nativo de Android para adjuntar un archivo de audio descargado
   Future<bool> pickCustomAudioFile() async {
     try {
       final Map<dynamic, dynamic>? res = await _channel.invokeMethod(

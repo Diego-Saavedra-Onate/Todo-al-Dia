@@ -21,7 +21,8 @@ class ProfileSettingsScreen extends StatefulWidget {
   State<ProfileSettingsScreen> createState() => _ProfileSettingsScreenState();
 }
 
-class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
+class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
+    with WidgetsBindingObserver {
   final AuthService _authService = AuthService();
   final FirestoreService _firestoreService = FirestoreService();
   final StorageService _storageService = StorageService();
@@ -35,15 +36,26 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   bool _isLoading = false;
   bool _checkingUpdate = false;
   bool _initializedFields = false;
+
   bool _dndAllowed = false;
-  bool _bgBoostAllowed = false;
+  bool _batteryUnrestricted = false;
+  bool _exactAlarmsAllowed = false;
+
   String _installedVersion = 'Cargando...';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadInstalledVersion();
-    _refreshDndStatus();
+    _refreshAlarmHealth();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshAlarmHealth();
+    }
   }
 
   Future<void> _loadInstalledVersion() async {
@@ -53,28 +65,27 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     }
   }
 
-  Future<void> _refreshDndStatus() async {
-    final allowed = await NotificationService().isDndBypassAllowed();
-    final bgBoost = await NotificationService()
-        .isBackgroundVolumeBoostAllowed();
+  Future<void> _refreshAlarmHealth() async {
+    final notifSvc = NotificationService();
+    final dnd = await notifSvc.isDndBypassAllowed();
+    final battery = await notifSvc.isBatteryOptimizationIgnored();
+    final exact = await notifSvc.canScheduleExactAlarms();
+
     if (mounted) {
       setState(() {
-        _dndAllowed = allowed;
-        _bgBoostAllowed = bgBoost;
+        _dndAllowed = dnd;
+        _batteryUnrestricted = battery;
+        _exactAlarmsAllowed = exact;
       });
     }
   }
 
   Future<void> _openDndPermissionSettings() async {
     await NotificationService().openDndSettings();
-    await Future.delayed(const Duration(seconds: 1));
-    await _refreshDndStatus();
   }
 
-  Future<void> _openBackgroundBoostSettings() async {
-    await NotificationService().openBackgroundVolumeBoostSettings();
-    await Future.delayed(const Duration(seconds: 1));
-    await _refreshDndStatus();
+  Future<void> _openBatterySettings() async {
+    await NotificationService().openBatteryOptimizationSettings();
   }
 
   ImageProvider? _buildAvatarProvider(String? photoUrl) {
@@ -172,7 +183,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
       final status = await NotificationService().testNotificationNow(
         insistent: insistent,
       );
-      await _refreshDndStatus();
+      await _refreshAlarmHealth();
       _showSnack(status);
     } catch (e) {
       _showSnack('Error de notificación: $e', isError: true);
@@ -515,8 +526,221 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     }
   }
 
+  Widget _buildAlarmHealthCard({
+    required bool isDark,
+    required Color cardColor,
+    required Color titleColor,
+    required Color subtitleColor,
+  }) {
+    final checks = [_dndAllowed, _batteryUnrestricted, _exactAlarmsAllowed];
+    final pendingCount = checks.where((ok) => !ok).length;
+    final allOk = pendingCount == 0;
+
+    return Card(
+      color: cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: allOk
+              ? AppColors.emeraldGreen.withValues(alpha: 0.7)
+              : Colors.orange.withValues(alpha: 0.8),
+          width: 1.4,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: (allOk ? AppColors.emeraldGreen : Colors.orange)
+                        .withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    allOk
+                        ? Icons.verified_user_rounded
+                        : Icons.health_and_safety_outlined,
+                    color: allOk ? AppColors.emeraldGreen : Colors.orange,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Salud de Alarmas',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: titleColor,
+                        ),
+                      ),
+                      Text(
+                        allOk
+                            ? 'Todo listo para sonar incluso con pantalla apagada'
+                            : 'Requiere $pendingCount ${pendingCount == 1 ? "ajuste" : "ajustes"} para máxima fiabilidad',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: allOk ? AppColors.emeraldGreen : Colors.orange,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Revalidar estado',
+                  onPressed: _refreshAlarmHealth,
+                  icon: Icon(Icons.sync_rounded, color: titleColor),
+                ),
+              ],
+            ),
+            const Divider(height: 22),
+            _buildHealthRow(
+              title: 'Omitir No Molestar',
+              subtitle: _dndAllowed
+                  ? 'Activo: sonará aunque el teléfono esté en silencio'
+                  : 'Toca Activar para permitir sonar en modo silencio',
+              isOk: _dndAllowed,
+              titleColor: titleColor,
+              subtitleColor: subtitleColor,
+              onAction: _dndAllowed ? null : _openDndPermissionSettings,
+            ),
+            const SizedBox(height: 10),
+            _buildHealthRow(
+              title: 'Batería sin restricciones',
+              subtitle: _batteryUnrestricted
+                  ? 'Activo: Android no suspenderá las alarmas'
+                  : 'Toca Activar para evitar cierres en segundo plano',
+              isOk: _batteryUnrestricted,
+              titleColor: titleColor,
+              subtitleColor: subtitleColor,
+              onAction: _batteryUnrestricted ? null : _openBatterySettings,
+            ),
+            const SizedBox(height: 10),
+            _buildHealthRow(
+              title: 'Alarmas exactas (AlarmManager)',
+              subtitle: _exactAlarmsAllowed
+                  ? 'Activo: disparo puntual y subida automática de volumen'
+                  : 'Concede permiso de alarmas exactas en Ajustes',
+              isOk: _exactAlarmsAllowed,
+              titleColor: titleColor,
+              subtitleColor: subtitleColor,
+              onAction: _exactAlarmsAllowed
+                  ? null
+                  : () async {
+                      await NotificationService().init();
+                      await _refreshAlarmHealth();
+                    },
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading
+                        ? null
+                        : () => _testAlert(insistent: false),
+                    icon: const Icon(
+                      Icons.notifications_active_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('Probar aviso'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      foregroundColor: titleColor,
+                      side: const BorderSide(color: AppColors.skyBlue),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isLoading
+                        ? null
+                        : () => _testAlert(insistent: true),
+                    icon: const Icon(Icons.alarm_on_rounded, size: 18),
+                    label: const Text('Probar alarma'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      foregroundColor: titleColor,
+                      side: const BorderSide(color: AppColors.emeraldGreen),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHealthRow({
+    required String title,
+    required String subtitle,
+    required bool isOk,
+    required Color titleColor,
+    required Color subtitleColor,
+    VoidCallback? onAction,
+  }) {
+    return Row(
+      children: [
+        Icon(
+          isOk ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+          color: isOk ? AppColors.emeraldGreen : Colors.orange,
+          size: 22,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: titleColor,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 12, color: subtitleColor),
+              ),
+            ],
+          ),
+        ),
+        if (!isOk && onAction != null)
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.orange.shade800,
+              backgroundColor: Colors.orange.withValues(alpha: 0.14),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text(
+              'Activar',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -634,7 +858,230 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 24),
 
-                        // Sección 1: Nombre
+                        // Sección 1: Salud de Alarmas (Diagnóstico unificado)
+                        _buildAlarmHealthCard(
+                          isDark: isDark,
+                          cardColor: cardColor,
+                          titleColor: titleColor,
+                          subtitleColor: subtitleColor,
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Sección 2: Tono y Volumen de Alarma (70% - 100%)
+                        Card(
+                          color: cardColor,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: ValueListenableBuilder<String>(
+                              valueListenable: SoundService().soundNameNotifier,
+                              builder: (context, currentSoundName, _) {
+                                final isCustom =
+                                    SoundService().soundType != 'default';
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.music_note_rounded,
+                                          color: titleColor,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          'Tono y volumen de alarma',
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.bold,
+                                            color: titleColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? AppColors.darkSurface
+                                            : AppColors.softMintBg,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: isDark
+                                              ? const Color(0xFF334155)
+                                              : AppColors.lightSky,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.volume_up_rounded,
+                                            color: AppColors.emeraldGreen,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              currentSoundName,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                color: titleColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            onPressed: _isLoading
+                                                ? null
+                                                : _selectSystemTone,
+                                            icon: const Icon(
+                                              Icons.library_music_outlined,
+                                              size: 18,
+                                            ),
+                                            label: const Text('Del sistema'),
+                                            style: OutlinedButton.styleFrom(
+                                              minimumSize: const Size(0, 46),
+                                              foregroundColor: titleColor,
+                                              side: const BorderSide(
+                                                color: AppColors.skyBlue,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            onPressed: _isLoading
+                                                ? null
+                                                : _selectAudioFile,
+                                            icon: const Icon(
+                                              Icons.audio_file_outlined,
+                                              size: 18,
+                                            ),
+                                            label: const Text('Archivo audio'),
+                                            style: OutlinedButton.styleFrom(
+                                              minimumSize: const Size(0, 46),
+                                              foregroundColor: titleColor,
+                                              side: const BorderSide(
+                                                color: AppColors.emeraldGreen,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (isCustom) ...[
+                                      const SizedBox(height: 6),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton.icon(
+                                          onPressed: _isLoading
+                                              ? null
+                                              : _resetDefaultTone,
+                                          icon: const Icon(
+                                            Icons.restart_alt_rounded,
+                                            size: 18,
+                                          ),
+                                          label: const Text(
+                                            'Usar tono predeterminado',
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    const Divider(height: 24),
+                                    ValueListenableBuilder<int>(
+                                      valueListenable: SoundService()
+                                          .alarmVolumePercentNotifier,
+                                      builder: (context, volPercent, _) {
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Text(
+                                                  'Nivel de refuerzo de alarma',
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: titleColor,
+                                                  ),
+                                                ),
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 4,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: AppColors
+                                                        .emeraldGreen
+                                                        .withValues(
+                                                          alpha: 0.16,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                  ),
+                                                  child: Text(
+                                                    '$volPercent%',
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: AppColors
+                                                          .emeraldGreen,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            Slider(
+                                              value: volPercent.toDouble(),
+                                              min: 70,
+                                              max: 100,
+                                              divisions: 6,
+                                              activeColor:
+                                                  AppColors.emeraldGreen,
+                                              label: '$volPercent%',
+                                              onChanged: (val) => SoundService()
+                                                  .setAlarmVolumePercent(
+                                                    val.round(),
+                                                  ),
+                                            ),
+                                            Text(
+                                              'Al sonar una alarma insistente, el volumen del teléfono subirá automáticamente al $volPercent% y luego volverá a su nivel normal.',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: subtitleColor,
+                                              ),
+                                            ),
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Sección 3: Nombre
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -680,7 +1127,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 2: Apariencia y Accesibilidad (Modo Oscuro + Tamaño de letra)
+                        // Sección 4: Apariencia y Accesibilidad (Modo Oscuro + Tamaño de letra)
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -830,146 +1277,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 3: Tono de Notificación y Alarma
-                        Card(
-                          color: cardColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: ValueListenableBuilder<String>(
-                              valueListenable: SoundService().soundNameNotifier,
-                              builder: (context, currentSoundName, _) {
-                                final isCustom =
-                                    SoundService().soundType != 'default';
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.music_note_rounded,
-                                          color: titleColor,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'Tono de notificación y alarma',
-                                          style: TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.bold,
-                                            color: titleColor,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: isDark
-                                            ? AppColors.darkSurface
-                                            : AppColors.softMintBg,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: isDark
-                                              ? const Color(0xFF334155)
-                                              : AppColors.lightSky,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.volume_up_rounded,
-                                            color: AppColors.emeraldGreen,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              currentSoundName,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w600,
-                                                color: titleColor,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: OutlinedButton.icon(
-                                            onPressed: _isLoading
-                                                ? null
-                                                : _selectSystemTone,
-                                            icon: const Icon(
-                                              Icons.library_music_outlined,
-                                              size: 18,
-                                            ),
-                                            label: const Text('Del sistema'),
-                                            style: OutlinedButton.styleFrom(
-                                              minimumSize: const Size(0, 46),
-                                              foregroundColor: titleColor,
-                                              side: const BorderSide(
-                                                color: AppColors.skyBlue,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: OutlinedButton.icon(
-                                            onPressed: _isLoading
-                                                ? null
-                                                : _selectAudioFile,
-                                            icon: const Icon(
-                                              Icons.audio_file_outlined,
-                                              size: 18,
-                                            ),
-                                            label: const Text('Archivo audio'),
-                                            style: OutlinedButton.styleFrom(
-                                              minimumSize: const Size(0, 46),
-                                              foregroundColor: titleColor,
-                                              side: const BorderSide(
-                                                color: AppColors.emeraldGreen,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (isCustom) ...[
-                                      const SizedBox(height: 8),
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: TextButton.icon(
-                                          onPressed: _isLoading
-                                              ? null
-                                              : _resetDefaultTone,
-                                          icon: const Icon(
-                                            Icons.restart_alt_rounded,
-                                            size: 18,
-                                          ),
-                                          label: const Text(
-                                            'Usar tono predeterminado',
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Sección 4: Actualizaciones de la App y Diagnóstico de Alertas
+                        // Sección 5: Actualizaciones de la App
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -1035,122 +1343,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: _isLoading
-                                            ? null
-                                            : () =>
-                                                  _testAlert(insistent: false),
-                                        icon: const Icon(
-                                          Icons.notifications_active_outlined,
-                                          size: 18,
-                                        ),
-                                        label: const Text('Probar aviso'),
-                                        style: OutlinedButton.styleFrom(
-                                          minimumSize: const Size(0, 44),
-                                          foregroundColor: titleColor,
-                                          side: const BorderSide(
-                                            color: AppColors.skyBlue,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: _isLoading
-                                            ? null
-                                            : () => _testAlert(insistent: true),
-                                        icon: const Icon(
-                                          Icons.alarm_on_rounded,
-                                          size: 18,
-                                        ),
-                                        label: const Text('Probar alarma'),
-                                        style: OutlinedButton.styleFrom(
-                                          minimumSize: const Size(0, 44),
-                                          foregroundColor: titleColor,
-                                          side: const BorderSide(
-                                            color: AppColors.skyBlue,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: _isLoading
-                                      ? null
-                                      : _openDndPermissionSettings,
-                                  icon: Icon(
-                                    _dndAllowed
-                                        ? Icons.do_not_disturb_on_total_silence
-                                        : Icons.do_not_disturb_off_outlined,
-                                    size: 18,
-                                    color: _dndAllowed
-                                        ? AppColors.emeraldGreen
-                                        : Colors.orange,
-                                  ),
-                                  label: Text(
-                                    _dndAllowed
-                                        ? 'No Molestar: Permitido (Activo)'
-                                        : 'Activar permiso en No Molestar',
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(
-                                      double.infinity,
-                                      44,
-                                    ),
-                                    foregroundColor: titleColor,
-                                    side: BorderSide(
-                                      color: _dndAllowed
-                                          ? AppColors.emeraldGreen
-                                          : Colors.orange,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: _isLoading
-                                      ? null
-                                      : _openBackgroundBoostSettings,
-                                  icon: Icon(
-                                    _bgBoostAllowed
-                                        ? Icons.volume_up_rounded
-                                        : Icons.volume_mute_outlined,
-                                    size: 18,
-                                    color: _bgBoostAllowed
-                                        ? AppColors.emeraldGreen
-                                        : Colors.orange,
-                                  ),
-                                  label: Text(
-                                    _bgBoostAllowed
-                                        ? 'Volumen máximo (app cerrada): Activo'
-                                        : 'Activar volumen 100% con app cerrada',
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(
-                                      double.infinity,
-                                      44,
-                                    ),
-                                    foregroundColor: titleColor,
-                                    side: BorderSide(
-                                      color: _bgBoostAllowed
-                                          ? AppColors.emeraldGreen
-                                          : Colors.orange,
-                                    ),
-                                  ),
-                                ),
                               ],
                             ),
                           ),
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 5: Cuenta Google Vinculada
+                        // Sección 6: Cuenta Google Vinculada
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -1240,7 +1439,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 6: Correo y Contraseña
+                        // Sección 7: Correo y Contraseña
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -1323,7 +1522,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Sección 7: Eliminar cuenta
+                        // Sección 8: Eliminar cuenta
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
