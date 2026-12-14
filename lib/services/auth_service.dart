@@ -53,7 +53,7 @@ class AuthService {
     return cred;
   }
 
-  // 3. Inicio de Sesión o Vinculación con Pop-up Nativo de Google (estilo perdi2_usm)
+  // 3. Inicio de Sesión o Vinculación con Pop-up Nativo de Google
   Future<UserCredential?> signInOrLinkWithGoogle() async {
     await _ensureGoogleInit();
 
@@ -127,6 +127,29 @@ class AuthService {
     return userCred;
   }
 
+  // 5. Crear y vincular contraseña a una cuenta iniciada solo con Google
+  Future<void> linkPasswordToGoogleAccount(String newPassword) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null || user.email!.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'missing-email',
+        message: 'Tu cuenta no tiene un correo electrónico asociado.',
+      );
+    }
+
+    final credential = EmailAuthProvider.credential(
+      email: user.email!,
+      password: newPassword,
+    );
+
+    await user.linkWithCredential(credential);
+    await user.reload();
+
+    if (_auth.currentUser != null) {
+      await _firestoreService.syncUserProfile(_auth.currentUser!);
+    }
+  }
+
   // Actualizar nombre visible
   Future<void> updateDisplayName(String newName) async {
     final user = _auth.currentUser;
@@ -156,7 +179,7 @@ class AuthService {
     await user.verifyBeforeUpdateEmail(newEmail.trim());
   }
 
-  // Actualizar o establecer contraseña
+  // Actualizar contraseña existente
   Future<void> updatePassword(String newPassword) async {
     final user = _auth.currentUser;
     if (user == null) return;
@@ -174,7 +197,7 @@ class AuthService {
     await user.reauthenticateWithCredential(cred);
   }
 
-  // Reautenticar con Google (necesario si se elimina cuenta tras sesión antigua)
+  // Reautenticar con Google (necesario si se vincula contraseña o elimina cuenta tras sesión antigua)
   Future<void> reauthenticateWithGoogle() async {
     final user = _auth.currentUser;
     if (user == null) return;
@@ -188,7 +211,7 @@ class AuthService {
     await user.reauthenticateWithCredential(credential);
   }
 
-  // Desvincular un proveedor (ej. 'google.com', 'yahoo.com', 'microsoft.com')
+  // Desvincular un proveedor (ej. 'google.com')
   Future<void> unlinkProvider(String providerId) async {
     final user = _auth.currentUser;
     if (user == null) return;

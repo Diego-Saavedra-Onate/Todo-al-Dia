@@ -34,7 +34,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
   int _minutosAnticipacion = 0;
   bool _isSaving = false;
 
-  static const List<int> _minutosOpciones = [0, 15, 30, 60, 120, 1440];
+  static const List<int> _minutosOpciones = [0, 30, 60, 120, 1440];
 
   bool get _isEditing => widget.reminderToEdit != null;
 
@@ -66,8 +66,6 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     switch (min) {
       case 0:
         return 'A la hora exacta';
-      case 15:
-        return '15 minutos antes';
       case 30:
         return '30 minutos antes';
       case 60:
@@ -91,13 +89,6 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
     final hour = t.hour.toString().padLeft(2, '0');
     final min = t.minute.toString().padLeft(2, '0');
     return '$hour:$min hrs';
-  }
-
-  void _applyQuickDateTime(DateTime target) {
-    setState(() {
-      _selectedDate = DateTime(target.year, target.month, target.day);
-      _selectedTime = TimeOfDay(hour: target.hour, minute: target.minute);
-    });
   }
 
   Future<void> _pickDate() async {
@@ -231,7 +222,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final validOptions = _esDiario ? [0, 15, 30] : _minutosOpciones;
+    final validOptions = _esDiario ? [0, 30] : _minutosOpciones;
     final currentAnticipacion = validOptions.contains(_minutosAnticipacion)
         ? _minutosAnticipacion
         : validOptions.first;
@@ -387,8 +378,8 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                           filled: true,
                           fillColor: fieldBg,
                           labelText: _esDiario
-                              ? 'Indicaciones (Remedios, Estudios, Etc)'
-                              : 'Notas adicionales (lugar, monto, doctor...)',
+                              ? 'Indicaciones (remedios, estudios...)'
+                              : 'Notas (lugar, monto, doctor...)',
                           prefixIcon: Icon(
                             Icons.notes_rounded,
                             color: iconAccent,
@@ -459,79 +450,6 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                           ),
                         ],
                       ),
-
-                      if (!_esDiario) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            ActionChip(
-                              avatar: Icon(
-                                Icons.bolt_rounded,
-                                size: 16,
-                                color: palette.accent,
-                              ),
-                              label: const Text(
-                                'En 30 min',
-                                style: TextStyle(fontSize: 12.5),
-                              ),
-                              backgroundColor: fieldBg,
-                              onPressed: () {
-                                _applyQuickDateTime(
-                                  DateTime.now().add(
-                                    const Duration(minutes: 30),
-                                  ),
-                                );
-                                setState(() => _minutosAnticipacion = 0);
-                              },
-                            ),
-                            ActionChip(
-                              avatar: Icon(
-                                Icons.schedule_rounded,
-                                size: 16,
-                                color: iconAccent,
-                              ),
-                              label: const Text(
-                                'En 1 hora',
-                                style: TextStyle(fontSize: 12.5),
-                              ),
-                              backgroundColor: fieldBg,
-                              onPressed: () {
-                                _applyQuickDateTime(
-                                  DateTime.now().add(const Duration(hours: 1)),
-                                );
-                                setState(() => _minutosAnticipacion = 0);
-                              },
-                            ),
-                            ActionChip(
-                              avatar: Icon(
-                                Icons.wb_sunny_outlined,
-                                size: 16,
-                                color: iconAccent,
-                              ),
-                              label: const Text(
-                                'Mañana 09:00',
-                                style: TextStyle(fontSize: 12.5),
-                              ),
-                              backgroundColor: fieldBg,
-                              onPressed: () {
-                                final tomorrow = DateTime.now().add(
-                                  const Duration(days: 1),
-                                );
-                                _applyQuickDateTime(
-                                  DateTime(
-                                    tomorrow.year,
-                                    tomorrow.month,
-                                    tomorrow.day,
-                                    9,
-                                    0,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ],
                       const SizedBox(height: 18),
 
                       Text(
@@ -598,7 +516,7 @@ class _AddReminderScreenState extends State<AddReminderScreen> {
                             ),
                           ),
                           subtitle: Text(
-                            'Suena máximo 20s por aviso al 1, 5, 10 y 15 min hasta marcarlo como listo.',
+                            'Vuelve a sonar a los 1, 5, 10 y 15 min si no la marcas como lista.',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: isDark ? const Color(0xFF94A3B8) : null,

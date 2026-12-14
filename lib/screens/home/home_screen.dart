@@ -29,6 +29,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final Map<String, String> _syncedSignatures = {};
 
+  String _formatTodayHeader() {
+    const weekdays = [
+      'Lunes',
+      'Martes',
+      'Miércoles',
+      'Jueves',
+      'Viernes',
+      'Sábado',
+      'Domingo',
+    ];
+    const months = [
+      'enero',
+      'febrero',
+      'marzo',
+      'abril',
+      'mayo',
+      'junio',
+      'julio',
+      'agosto',
+      'septiembre',
+      'octubre',
+      'noviembre',
+      'diciembre',
+    ];
+    final now = DateTime.now();
+    return '${weekdays[now.weekday - 1]}, ${now.day} de ${months[now.month - 1]}';
+  }
+
   void _syncLocalNotifications(List<ReminderModel> reminders) {
     final activeIds = <String>{};
 
@@ -456,7 +484,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: SafeArea(
               child: Column(
                 children: [
-                  // Cabecera con saludo y progreso diario
+                  // Cabecera con saludo, fecha actual y progreso diario
                   StreamBuilder<UserModel?>(
                     stream: _firestoreService.streamUserProfile(
                       currentUser.uid,
@@ -481,6 +509,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
                       final photoUrl =
                           userProfile?.photoUrl ?? currentUser.photoURL;
+
+                      final subtitleHeader = dailyList.isNotEmpty
+                          ? '${_formatTodayHeader()} • $dailyDoneCount/${dailyList.length} listas'
+                          : _formatTodayHeader();
 
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
@@ -522,17 +554,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                       color: Colors.white,
                                     ),
                                   ),
-                                  if (dailyList.isNotEmpty)
-                                    Text(
-                                      'Hoy: $dailyDoneCount de ${dailyList.length} rutinas listas',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.88,
-                                        ),
+                                  Text(
+                                    subtitleHeader,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.9,
                                       ),
                                     ),
+                                  ),
                                 ],
                               ),
                             ),

@@ -37,12 +37,54 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
   bool _checkingUpdate = false;
   bool _initializedFields = false;
   bool _healthExpanded = false;
+  bool _credentialsExpanded = false;
 
   bool _dndAllowed = false;
   bool _batteryUnrestricted = false;
   bool _exactAlarmsAllowed = false;
 
   String _installedVersion = 'Cargando...';
+
+  static const List<({String version, String date, List<String> items})>
+  _changelogHistory = [
+    (
+      version: 'v1.7.1',
+      date: 'Diciembre 2026',
+      items: [
+        'Interfaz más limpia y sencilla al crear o editar recordatorios.',
+        'Nuevo historial de novedades integrado en ajustes.',
+        'Ahora puedes crear una contraseña si iniciaste sesión solo con Google.',
+        'Textos más claros sin términos técnicos en alarmas y cuenta.',
+      ],
+    ),
+    (
+      version: 'v1.7.0',
+      date: 'Diciembre 2026',
+      items: [
+        'Nuevo selector de 4 paletas de colores (Océano, Atardecer, Amatista y Bosque).',
+        'Botón rápido en cada tarjeta para marcar listo con un toque.',
+        'Indicador diario de rutinas completadas en la pantalla principal.',
+      ],
+    ),
+    (
+      version: 'v1.6.3',
+      date: 'Diciembre 2026',
+      items: [
+        'Los botones Marcar listo y Posponer 10 min detienen la alarma al instante.',
+        'Instalación y actualización limpia compatible con Google Play Protect.',
+        'Control deslizante de volumen máximo para alarmas (70% a 100%).',
+      ],
+    ),
+    (
+      version: 'v1.6.0',
+      date: 'Noviembre 2026',
+      items: [
+        'Compatibilidad con modo No Molestar y tonos personalizados.',
+        'Modo oscuro y selector de tamaño de letra accesible.',
+        'Archivo automático de recordatorios antiguos y tarjeta de próximo aviso.',
+      ],
+    ),
+  ];
 
   @override
   void initState() {
@@ -92,6 +134,172 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
     await NotificationService().openBatteryOptimizationSettings();
   }
 
+  void _showChangelogSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = AppColors.palette;
+    final titleColor = isDark ? Colors.white : palette.primary;
+    final subtitleColor = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? AppColors.darkCard : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.65,
+        minChildSize: 0.45,
+        maxChildSize: 0.88,
+        builder: (_, scrollController) => Column(
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade400,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded, color: palette.accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Historial de Novedades',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: titleColor,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: Icon(Icons.close_rounded, color: subtitleColor),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.separated(
+                controller: scrollController,
+                padding: const EdgeInsets.all(20),
+                itemCount: _changelogHistory.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 14),
+                itemBuilder: (_, index) {
+                  final entry = _changelogHistory[index];
+                  final isLatest = index == 0;
+                  return Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.darkSurface : palette.softBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isLatest
+                            ? palette.accent
+                            : (isDark
+                                  ? const Color(0xFF334155)
+                                  : palette.softTint),
+                        width: isLatest ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  entry.version,
+                                  style: TextStyle(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: titleColor,
+                                  ),
+                                ),
+                                if (isLatest) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: palette.accent,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Text(
+                                      'Actual',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            Text(
+                              entry.date,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: subtitleColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ...entry.items.map(
+                          (item) => Padding(
+                            padding: const EdgeInsets.only(bottom: 5),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 16,
+                                  color: palette.accent,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    item,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      color: isDark
+                                          ? Colors.white.withValues(alpha: 0.9)
+                                          : const Color(0xFF1E293B),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   ImageProvider? _buildAvatarProvider(String? photoUrl) {
     if (photoUrl == null || photoUrl.isEmpty) return null;
     if (photoUrl.startsWith('data:image')) {
@@ -121,7 +329,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
       if (!mounted) return;
 
       if (!info.hasUpdate) {
-        _showSnack('Ya tienes la última versión (${info.currentVersion}).');
+        _showSnack('Ya tienes la última versión (v${info.currentVersion}).');
         return;
       }
 
@@ -361,7 +569,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
     }
   }
 
-  Future<void> _changeEmail() async {
+  Future<void> _changeEmail(bool hasPasswordProvider) async {
     final nuevoCorreo = _emailController.text.trim();
     if (!nuevoCorreo.contains('@')) {
       _showSnack('Ingresa un correo electrónico válido.', isError: true);
@@ -375,13 +583,63 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
       );
     } on FirebaseAuthException catch (e) {
       if (e.code == 'requires-recent-login') {
-        final ok = await _askReauthenticationDialog();
+        bool ok = false;
+        if (hasPasswordProvider) {
+          ok = await _askReauthenticationDialog();
+        } else {
+          await _authService.reauthenticateWithGoogle();
+          ok = true;
+        }
         if (ok) {
           await _authService.updateEmail(nuevoCorreo);
           _showSnack('Enlace de verificación enviado a $nuevoCorreo.');
         }
       } else {
         _showSnack('Error al cambiar correo: ${e.message}', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _linkPassword() async {
+    final nuevaPass = _passwordController.text;
+    if (nuevaPass.length < 6) {
+      _showSnack(
+        'La contraseña debe tener al menos 6 caracteres.',
+        isError: true,
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      await _authService.linkPasswordToGoogleAccount(nuevaPass);
+      _passwordController.clear();
+      _showSnack(
+        'Contraseña creada. Ahora también puedes entrar con tu correo y contraseña.',
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        try {
+          await _authService.reauthenticateWithGoogle();
+          await _authService.linkPasswordToGoogleAccount(nuevaPass);
+          _passwordController.clear();
+          _showSnack(
+            'Contraseña creada. Ahora también puedes entrar con tu correo y contraseña.',
+          );
+        } catch (reauthErr) {
+          _showSnack(
+            'No se pudo verificar tu cuenta de Google. Intenta de nuevo.',
+            isError: true,
+          );
+        }
+      } else if (e.code == 'provider-already-linked') {
+        _showSnack('Esta cuenta ya tiene una contraseña vinculada.');
+      } else {
+        _showSnack(
+          'Error al crear contraseña: ${e.message ?? e.code}',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -599,12 +857,17 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Revalidar estado',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _refreshAlarmHealth,
-                    icon: Icon(Icons.sync_rounded, color: titleColor, size: 20),
-                  ),
+                  if (!allOk)
+                    IconButton(
+                      tooltip: 'Verificar de nuevo',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _refreshAlarmHealth,
+                      icon: Icon(
+                        Icons.sync_rounded,
+                        color: titleColor,
+                        size: 20,
+                      ),
+                    ),
                   Icon(
                     _healthExpanded
                         ? Icons.expand_less_rounded
@@ -631,7 +894,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
               _buildHealthRow(
                 title: 'Batería sin restricciones',
                 subtitle: _batteryUnrestricted
-                    ? 'Activo: Android no suspenderá las alarmas'
+                    ? 'Activo: el teléfono no pausará tus alarmas'
                     : 'Toca Activar para evitar cierres en segundo plano',
                 isOk: _batteryUnrestricted,
                 accentColor: palette.accent,
@@ -641,10 +904,10 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
               ),
               const SizedBox(height: 8),
               _buildHealthRow(
-                title: 'Alarmas exactas (AlarmManager)',
+                title: 'Alarmas puntuales',
                 subtitle: _exactAlarmsAllowed
-                    ? 'Activo: disparo puntual y subida automática de volumen'
-                    : 'Concede permiso de alarmas exactas en Ajustes',
+                    ? 'Activo: sonará exactamente a la hora programada'
+                    : 'Concede permiso de alarmas puntuales en Ajustes',
                 isOk: _exactAlarmsAllowed,
                 accentColor: palette.accent,
                 titleColor: titleColor,
@@ -947,103 +1210,93 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(14),
-                            child: Column(
+                            child: Row(
                               children: [
-                                Row(
+                                Stack(
                                   children: [
-                                    Stack(
-                                      children: [
-                                        CircleAvatar(
-                                          radius: 34,
-                                          backgroundColor: isDark
-                                              ? AppColors.darkSurface
-                                              : palette.softTint,
-                                          backgroundImage: _buildAvatarProvider(
-                                            photoUrl,
-                                          ),
-                                          child: photoUrl == null
-                                              ? Icon(
-                                                  Icons.person_rounded,
-                                                  size: 36,
-                                                  color: titleColor,
-                                                )
-                                              : null,
-                                        ),
-                                        Positioned(
-                                          bottom: -2,
-                                          right: -2,
-                                          child: Material(
-                                            color: palette.accent,
-                                            shape: const CircleBorder(),
-                                            child: InkWell(
-                                              customBorder:
-                                                  const CircleBorder(),
-                                              onTap: _isLoading
-                                                  ? null
-                                                  : _showPhotoSourceSheet,
-                                              child: const Padding(
-                                                padding: EdgeInsets.all(6),
-                                                child: Icon(
-                                                  Icons.camera_alt_rounded,
-                                                  color: Colors.white,
-                                                  size: 15,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                    CircleAvatar(
+                                      radius: 34,
+                                      backgroundColor: isDark
+                                          ? AppColors.darkSurface
+                                          : palette.softTint,
+                                      backgroundImage: _buildAvatarProvider(
+                                        photoUrl,
+                                      ),
+                                      child: photoUrl == null
+                                          ? Icon(
+                                              Icons.person_rounded,
+                                              size: 36,
+                                              color: titleColor,
+                                            )
+                                          : null,
                                     ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          TextField(
-                                            controller: _nameController,
-                                            textCapitalization:
-                                                TextCapitalization.words,
-                                            decoration: InputDecoration(
-                                              isDense: true,
-                                              labelText: 'Nombre visible',
-                                              prefixIcon: Icon(
-                                                Icons.badge_outlined,
-                                                color: iconAccent,
-                                                size: 20,
-                                              ),
+                                    Positioned(
+                                      bottom: -2,
+                                      right: -2,
+                                      child: Material(
+                                        color: palette.accent,
+                                        shape: const CircleBorder(),
+                                        child: InkWell(
+                                          customBorder: const CircleBorder(),
+                                          onTap: _isLoading
+                                              ? null
+                                              : _showPhotoSourceSheet,
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(6),
+                                            child: Icon(
+                                              Icons.camera_alt_rounded,
+                                              color: Colors.white,
+                                              size: 15,
                                             ),
                                           ),
-                                          const SizedBox(height: 6),
-                                          Align(
-                                            alignment: Alignment.centerRight,
-                                            child: ElevatedButton(
-                                              onPressed: _isLoading
-                                                  ? null
-                                                  : _saveName,
-                                              style: ElevatedButton.styleFrom(
-                                                backgroundColor:
-                                                    palette.primary,
-                                                foregroundColor: Colors.white,
-                                                minimumSize: const Size(
-                                                  120,
-                                                  36,
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 14,
-                                                    ),
-                                              ),
-                                              child: const Text(
-                                                'Guardar Nombre',
-                                                style: TextStyle(fontSize: 13),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ],
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      TextField(
+                                        controller: _nameController,
+                                        textCapitalization:
+                                            TextCapitalization.words,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          labelText: 'Nombre visible',
+                                          prefixIcon: Icon(
+                                            Icons.badge_outlined,
+                                            color: iconAccent,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: ElevatedButton(
+                                          onPressed: _isLoading
+                                              ? null
+                                              : _saveName,
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: palette.primary,
+                                            foregroundColor: Colors.white,
+                                            minimumSize: const Size(120, 36),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'Guardar Nombre',
+                                            style: TextStyle(fontSize: 13),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
@@ -1051,7 +1304,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                         ),
                         const SizedBox(height: 12),
 
-                        // Bloque 2: Salud de Alarmas (Compacta si todo OK, desplegable)
+                        // Bloque 2: Salud de Alarmas
                         _buildAlarmHealthCard(
                           isDark: isDark,
                           palette: palette,
@@ -1061,7 +1314,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                         ),
                         const SizedBox(height: 12),
 
-                        // Bloque 3: Apariencia (Modo Oscuro + Paleta de Colores + Tamaño de Letra)
+                        // Bloque 3: Apariencia (Modo Oscuro + Paleta + Tamaño de Letra)
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -1189,7 +1442,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                         ),
                         const SizedBox(height: 12),
 
-                        // Bloque 4: Tono y Volumen de Alarma
+                        // Bloque 4: Tono y Volumen Máximo de Alarma
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -1335,7 +1588,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                                                       .spaceBetween,
                                               children: [
                                                 Text(
-                                                  'Nivel de refuerzo de alarma',
+                                                  'Volumen máximo de alarma',
                                                   style: TextStyle(
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.bold,
@@ -1393,7 +1646,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                         ),
                         const SizedBox(height: 12),
 
-                        // Bloque 5: Actualizaciones + Cuenta Vinculada + Seguridad
+                        // Bloque 5: Actualizaciones + Novedades + Cuenta y Seguridad colapsable
                         Card(
                           color: cardColor,
                           shape: RoundedRectangleBorder(
@@ -1417,7 +1670,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Actualizaciones de la App',
+                                            'Actualizaciones',
                                             style: TextStyle(
                                               fontSize: 16.5,
                                               fontWeight: FontWeight.bold,
@@ -1425,7 +1678,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                                             ),
                                           ),
                                           Text(
-                                            'Instalada: $_installedVersion',
+                                            'Versión $_installedVersion',
                                             style: TextStyle(
                                               fontSize: 13,
                                               color: subtitleColor,
@@ -1434,11 +1687,34 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                                         ],
                                       ),
                                     ),
-                                    OutlinedButton.icon(
+                                    TextButton.icon(
+                                      onPressed: _showChangelogSheet,
+                                      icon: Icon(
+                                        Icons.history_rounded,
+                                        size: 18,
+                                        color: iconAccent,
+                                      ),
+                                      label: Text(
+                                        'Novedades',
+                                        style: TextStyle(
+                                          color: titleColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    OutlinedButton(
                                       onPressed: (_isLoading || _checkingUpdate)
                                           ? null
                                           : _handleCheckUpdates,
-                                      icon: _checkingUpdate
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        foregroundColor: titleColor,
+                                        side: BorderSide(color: palette.accent),
+                                      ),
+                                      child: _checkingUpdate
                                           ? const SizedBox(
                                               width: 16,
                                               height: 16,
@@ -1446,15 +1722,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                                                 strokeWidth: 2,
                                               ),
                                             )
-                                          : const Icon(
-                                              Icons.refresh_rounded,
-                                              size: 18,
-                                            ),
-                                      label: const Text('Buscar'),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: titleColor,
-                                        side: BorderSide(color: palette.accent),
-                                      ),
+                                          : const Text('Buscar'),
                                     ),
                                   ],
                                 ),
@@ -1515,42 +1783,72 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                                           child: const Text('Vincular'),
                                         ),
                                 ),
-                                const Divider(height: 20),
-                                TextField(
-                                  controller: _emailController,
-                                  keyboardType: TextInputType.emailAddress,
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    labelText: 'Correo electrónico',
-                                    prefixIcon: Icon(
-                                      Icons.email_outlined,
-                                      color: iconAccent,
+                                const Divider(height: 16),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () => setState(
+                                    () => _credentialsExpanded =
+                                        !_credentialsExpanded,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.lock_person_outlined,
+                                          color: iconAccent,
+                                          size: 22,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Correo y contraseña',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: titleColor,
+                                                ),
+                                              ),
+                                              Text(
+                                                _emailController.text.isNotEmpty
+                                                    ? _emailController.text
+                                                    : 'Toca para editar tus credenciales',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  color: subtitleColor,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(
+                                          _credentialsExpanded
+                                              ? Icons.expand_less_rounded
+                                              : Icons.expand_more_rounded,
+                                          color: subtitleColor,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                OutlinedButton(
-                                  onPressed: _isLoading ? null : _changeEmail,
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(
-                                      double.infinity,
-                                      44,
-                                    ),
-                                    foregroundColor: titleColor,
-                                    side: BorderSide(color: palette.secondary),
-                                  ),
-                                  child: const Text('Actualizar Correo'),
-                                ),
-                                if (hasPasswordProvider) ...[
+                                if (_credentialsExpanded) ...[
                                   const SizedBox(height: 12),
                                   TextField(
-                                    controller: _passwordController,
-                                    obscureText: true,
+                                    controller: _emailController,
+                                    keyboardType: TextInputType.emailAddress,
                                     decoration: InputDecoration(
                                       isDense: true,
-                                      labelText: 'Nueva contraseña (mín. 6)',
+                                      labelText: 'Correo electrónico',
                                       prefixIcon: Icon(
-                                        Icons.lock_reset_rounded,
+                                        Icons.email_outlined,
                                         color: iconAccent,
                                       ),
                                     ),
@@ -1559,7 +1857,8 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                                   OutlinedButton(
                                     onPressed: _isLoading
                                         ? null
-                                        : _changePassword,
+                                        : () =>
+                                              _changeEmail(hasPasswordProvider),
                                     style: OutlinedButton.styleFrom(
                                       minimumSize: const Size(
                                         double.infinity,
@@ -1570,7 +1869,45 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen>
                                         color: palette.secondary,
                                       ),
                                     ),
-                                    child: const Text('Cambiar Contraseña'),
+                                    child: const Text('Actualizar Correo'),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextField(
+                                    controller: _passwordController,
+                                    obscureText: true,
+                                    decoration: InputDecoration(
+                                      isDense: true,
+                                      labelText: hasPasswordProvider
+                                          ? 'Nueva contraseña (mín. 6)'
+                                          : 'Crear contraseña (mín. 6)',
+                                      prefixIcon: Icon(
+                                        Icons.lock_reset_rounded,
+                                        color: iconAccent,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  OutlinedButton(
+                                    onPressed: _isLoading
+                                        ? null
+                                        : (hasPasswordProvider
+                                              ? _changePassword
+                                              : _linkPassword),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(
+                                        double.infinity,
+                                        44,
+                                      ),
+                                      foregroundColor: titleColor,
+                                      side: BorderSide(
+                                        color: palette.secondary,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      hasPasswordProvider
+                                          ? 'Cambiar Contraseña'
+                                          : 'Crear Contraseña',
+                                    ),
                                   ),
                                 ],
                               ],

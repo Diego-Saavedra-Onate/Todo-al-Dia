@@ -34,13 +34,13 @@ class UpdateService {
         build: int.tryParse(info.buildNumber) ?? 2,
       );
     } on MissingPluginException {
-      return (version: '1.3.0', build: 2);
+      return (version: '1.7.1', build: 13);
     }
   }
 
   Future<String> getInstalledVersionLabel() async {
     final pkg = await _getSafePackageInfo();
-    return 'v${pkg.version} (Build ${pkg.build})';
+    return 'v${pkg.version}';
   }
 
   Future<AppUpdateInfo> checkForUpdates() async {

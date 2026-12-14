@@ -97,12 +97,12 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(18),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.16),
                       shape: BoxShape.circle,
@@ -113,33 +113,33 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     child: const Icon(
                       Icons.alarm_on_rounded,
-                      size: 54,
+                      size: 44,
                       color: Colors.white,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 10),
                   const Text(
                     'TodoAlDia',
                     style: TextStyle(
-                      fontSize: 34,
+                      fontSize: 30,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                       letterSpacing: 0.5,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     'Tus citas, pagos y eventos organizados',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 15.5,
+                      fontSize: 14.5,
                       color: Colors.white.withValues(alpha: 0.9),
                     ),
                   ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 18),
 
                   Container(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: cardBg,
                       borderRadius: BorderRadius.circular(24),
@@ -160,17 +160,18 @@ class _LoginScreenState extends State<LoginScreen> {
                             _isLogin ? 'Iniciar Sesión' : 'Crear Cuenta',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 22,
+                              fontSize: 21,
                               fontWeight: FontWeight.bold,
                               color: titleColor,
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
                           if (!_isLogin) ...[
                             TextFormField(
                               controller: _nameController,
                               textCapitalization: TextCapitalization.words,
                               decoration: InputDecoration(
+                                isDense: true,
                                 labelText: 'Tu nombre',
                                 prefixIcon: Icon(
                                   Icons.person_outline_rounded,
@@ -185,12 +186,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ? 'Ingresa tu nombre'
                                   : null,
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
                           ],
                           TextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             decoration: InputDecoration(
+                              isDense: true,
                               labelText: 'Correo electrónico',
                               prefixIcon: Icon(
                                 Icons.email_outlined,
@@ -204,11 +206,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ? 'Ingresa un correo válido'
                                 : null,
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                           TextFormField(
                             controller: _passwordController,
                             obscureText: _obscurePassword,
                             decoration: InputDecoration(
+                              isDense: true,
                               labelText: 'Contraseña',
                               prefixIcon: Icon(
                                 Icons.lock_outline_rounded,
@@ -233,13 +236,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ? 'Mínimo 6 caracteres'
                                 : null,
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
                           ElevatedButton(
                             onPressed: _isLoading ? null : _submitEmailAuth,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: palette.primary,
                               foregroundColor: Colors.white,
-                              minimumSize: const Size(double.infinity, 52),
+                              minimumSize: const Size(double.infinity, 48),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -257,12 +260,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : Text(
                                     _isLogin ? 'Entrar' : 'Registrarme',
                                     style: const TextStyle(
-                                      fontSize: 17,
+                                      fontSize: 16.5,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 14),
                           Row(
                             children: [
                               const Expanded(child: Divider()),
@@ -273,7 +276,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 child: Text(
                                   'O continúa con',
                                   style: TextStyle(
-                                    fontSize: 13.5,
+                                    fontSize: 13,
                                     color: isDark
                                         ? const Color(0xFF94A3B8)
                                         : Colors.grey.shade600,
@@ -283,25 +286,25 @@ class _LoginScreenState extends State<LoginScreen> {
                               const Expanded(child: Divider()),
                             ],
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 14),
 
                           OutlinedButton.icon(
                             onPressed: _isLoading ? null : _submitGoogleAuth,
                             icon: Icon(
                               Icons.g_mobiledata_rounded,
-                              size: 32,
+                              size: 30,
                               color: palette.accent,
                             ),
                             label: Text(
                               'Continuar con Google',
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w600,
                                 color: titleColor,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(double.infinity, 52),
+                              minimumSize: const Size(double.infinity, 48),
                               side: BorderSide(
                                 color: palette.secondary,
                                 width: 1.4,
@@ -318,7 +321,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
 
                   TextButton(
                     onPressed: _isLoading
@@ -328,7 +331,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       backgroundColor: Colors.white.withValues(alpha: 0.14),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
-                        vertical: 10,
+                        vertical: 9,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
@@ -340,7 +343,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           : '¿Ya tienes cuenta? Inicia sesión',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 14.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
