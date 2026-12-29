@@ -49,6 +49,17 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
     }
   }
 
+  Future<void> _unarchiveReminder(ReminderModel reminder) async {
+    await _firestoreService.setReminderArchived(reminder, false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('"${reminder.titulo}" restaurado a Puntuales.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -154,8 +165,7 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
                         all
                             .where(
                               (r) =>
-                                  !r.esDiario &&
-                                  r.fechaHora.isBefore(archiveCutoff) &&
+                                  r.isArchivedAt(archiveCutoff) &&
                                   (_selectedFilter == null ||
                                       r.categoria == _selectedFilter),
                             )
@@ -196,7 +206,7 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'Aquí aparecerán automáticamente los recordatorios puntuales una vez que hayan pasado 15 días desde su fecha.',
+                                  'Aquí aparecerán los recordatorios que archives manualmente o automáticamente a los 15 días de su fecha.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: isDark
@@ -218,6 +228,7 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
                         final item = archived[index];
                         return ReminderCard(
                           reminder: item,
+                          isArchivedView: true,
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -225,6 +236,7 @@ class _ArchivedRemindersScreenState extends State<ArchivedRemindersScreen> {
                                   AddReminderScreen(reminderToEdit: item),
                             ),
                           ),
+                          onArchiveToggle: () => _unarchiveReminder(item),
                           onDelete: () => _confirmDelete(item),
                         );
                       },

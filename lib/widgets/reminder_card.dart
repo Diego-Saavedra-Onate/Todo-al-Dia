@@ -8,6 +8,8 @@ class ReminderCard extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback? onToggleAlarm;
   final VoidCallback? onToggleComplete;
+  final VoidCallback? onArchiveToggle;
+  final bool isArchivedView;
 
   const ReminderCard({
     super.key,
@@ -16,6 +18,8 @@ class ReminderCard extends StatelessWidget {
     required this.onDelete,
     this.onToggleAlarm,
     this.onToggleComplete,
+    this.onArchiveToggle,
+    this.isArchivedView = false,
   });
 
   Color _categoryColor(bool isDark, AppPalette palette) {
@@ -64,6 +68,11 @@ class ReminderCard extends StatelessWidget {
     final bool isDone = reminder.esDiario
         ? reminder.ultimaFechaCompletado == ReminderModel.todayKey()
         : (reminder.completado || reminder.fechaHora.isBefore(DateTime.now()));
+
+    final bool showArchiveButton =
+        !reminder.esDiario &&
+        onArchiveToggle != null &&
+        (isDone || isArchivedView);
 
     final Color cardBg = isDark
         ? (isDone
@@ -225,6 +234,22 @@ class ReminderCard extends StatelessWidget {
                                 : const Color(0xFF94A3B8),
                           ),
                           onPressed: onToggleAlarm,
+                        ),
+                      if (showArchiveButton)
+                        IconButton(
+                          tooltip: isArchivedView
+                              ? 'Sacar de archivados'
+                              : 'Archivar',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            isArchivedView
+                                ? Icons.unarchive_outlined
+                                : Icons.archive_outlined,
+                            color: isDark
+                                ? palette.darkPrimary
+                                : palette.secondary,
+                          ),
+                          onPressed: onArchiveToggle,
                         ),
                       IconButton(
                         tooltip: 'Eliminar',

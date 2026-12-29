@@ -29,6 +29,7 @@ class ReminderModel {
   final bool esDiario;
   final bool esInsistente;
   final String? ultimaFechaCompletado;
+  final bool archivado;
 
   ReminderModel({
     required this.id,
@@ -42,6 +43,7 @@ class ReminderModel {
     this.esDiario = false,
     this.esInsistente = false,
     this.ultimaFechaCompletado,
+    this.archivado = false,
   });
 
   static String todayKey() {
@@ -55,6 +57,13 @@ class ReminderModel {
   bool get isCompletedToday {
     if (!esDiario) return completado;
     return ultimaFechaCompletado == todayKey();
+  }
+
+  /// Indica si el recordatorio puntual debe mostrarse en Archivados
+  /// (por archivado manual o por haber pasado más de 15 días).
+  bool isArchivedAt(DateTime archiveCutoff) {
+    if (esDiario) return false;
+    return archivado || fechaHora.isBefore(archiveCutoff);
   }
 
   factory ReminderModel.fromFirestore(DocumentSnapshot doc) {
@@ -75,6 +84,7 @@ class ReminderModel {
       esDiario: data['esDiario'] ?? false,
       esInsistente: data['esInsistente'] ?? defaultInsistente,
       ultimaFechaCompletado: data['ultimaFechaCompletado'],
+      archivado: data['archivado'] ?? false,
     );
   }
 
@@ -90,6 +100,7 @@ class ReminderModel {
       'esDiario': esDiario,
       'esInsistente': esInsistente,
       'ultimaFechaCompletado': ultimaFechaCompletado,
+      'archivado': archivado,
     };
   }
 }

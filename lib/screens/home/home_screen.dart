@@ -65,11 +65,11 @@ class _HomeScreenState extends State<HomeScreen> {
       activeIds.add(r.id);
 
       final signature =
-          '${r.titulo}|${r.descripcion}|${r.fechaHora.millisecondsSinceEpoch}|${r.esDiario}|${r.esInsistente}|${r.minutosAnticipacion}|${r.completado}';
+          '${r.titulo}|${r.descripcion}|${r.fechaHora.millisecondsSinceEpoch}|${r.esDiario}|${r.esInsistente}|${r.minutosAnticipacion}|${r.completado}|${r.archivado}';
 
       if (_syncedSignatures[r.id] != signature) {
         _syncedSignatures[r.id] = signature;
-        if (!r.esDiario && r.completado) {
+        if (!r.esDiario && (r.completado || r.archivado)) {
           NotificationService().cancelReminderNotification(r.id);
         } else {
           NotificationService().scheduleReminderNotification(r);
@@ -109,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
           todayOcc = todayOcc.add(const Duration(days: 1));
         }
         candidate = todayOcc;
-      } else if (!r.completado && r.fechaHora.isAfter(now)) {
+      } else if (!r.completado && !r.archivado && r.fechaHora.isAfter(now)) {
         candidate = r.fechaHora;
       }
 
@@ -165,6 +165,17 @@ class _HomeScreenState extends State<HomeScreen> {
         await NotificationService().scheduleReminderNotification(reminder);
       }
     }
+  }
+
+  Future<void> _archiveManually(ReminderModel reminder) async {
+    await _firestoreService.setReminderArchived(reminder, true);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('"${reminder.titulo}" movido a Archivados.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Widget _buildNextUpBanner({
@@ -408,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .length;
 
         final archivedCount = allReminders
-            .where((r) => !r.esDiario && r.fechaHora.isBefore(archiveCutoff))
+            .where((r) => r.isArchivedAt(archiveCutoff))
             .length;
 
         final nextUp = _findNextUpcoming(allReminders);
@@ -616,8 +627,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           } else {
                             final activePuntual = allReminders.where(
                               (r) =>
-                                  !r.esDiario &&
-                                  !r.fechaHora.isBefore(archiveCutoff),
+                                  !r.esDiario && !r.isArchivedAt(archiveCutoff),
                             );
                             visibleReminders = _selectedFilter == null
                                 ? activePuntual.toList()
@@ -927,6 +937,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 _toggleComplete(item),
                                             onToggleAlarm: () =>
                                                 _toggleAlarm(item),
+                                            onArchiveToggle: () =>
+                                                _archiveManually(item),
                                             onDelete: () =>
                                                 _confirmDelete(item),
                                           );

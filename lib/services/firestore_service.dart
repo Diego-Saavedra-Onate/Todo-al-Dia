@@ -189,6 +189,18 @@ class FirestoreService {
     await _db.collection('reminders').doc(reminderId).delete();
   }
 
+  Future<void> setReminderArchived(
+    ReminderModel reminder,
+    bool archived,
+  ) async {
+    await _db.collection('reminders').doc(reminder.id).update({
+      'archivado': archived,
+    });
+    if (archived) {
+      await _notificationService.cancelReminderNotification(reminder.id);
+    }
+  }
+
   // Actualizar recordatorio existente y reprogramar su notificación local
   Future<void> updateReminder(ReminderModel reminder) async {
     await _notificationService.cancelReminderNotification(reminder.id);
